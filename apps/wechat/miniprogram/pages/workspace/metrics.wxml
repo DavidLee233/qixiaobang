@@ -1,0 +1,108 @@
+<view class="review">
+  <form wx:if="{{metricEditing}}" bindsubmit="saveMetric">
+    <view class="heading">{{detail === 'metrics' ? '新增一期指标' : '调整本期指标'}}</view>
+    <block wx:if="{{detail === 'metrics'}}">
+      <view class="info">同名指标跨期沿用相同单位和达标方向。同名同期间已有记录时，请打开原指标调整。</view>
+      <view class="label">指标名称</view>
+      <input class="field" name="name" id="metricName" maxlength="60" placeholder="例如：门店毛利率" disabled="{{busy || enterpriseRetry}}" adjust-position="{{false}}" bindfocus="keyboardChange" bindkeyboardheightchange="keyboardChange" bindblur="blur"/>
+      <view class="label">单位</view>
+      <input class="field" name="unit" id="metricUnit" maxlength="16" placeholder="例如：%、万元、天" bindinput="metricUnitInput" disabled="{{busy || enterpriseRetry}}" adjust-position="{{false}}" bindfocus="keyboardChange" bindkeyboardheightchange="keyboardChange" bindblur="blur"/>
+      <view class="label">达标方向</view>
+      <view class="chips">
+        <button wx:for="{{reviewChoices.direction}}" wx:key="value" class="chip {{metricPick.direction === item.value ? 'on' : ''}}" data-field="direction" data-value="{{item.value}}" bindtap="pickMetric" disabled="{{busy || enterpriseRetry}}">{{item.label}}</button>
+      </view>
+      <view class="review-pair">
+        <view wx:for="{{periodFields}}" wx:key="key">
+          <view class="label">{{item.label}}</view>
+          <picker mode="date" start="0001-01-01" end="9999-12-31" value="{{metricPick[item.key] || metricToday}}" data-field="{{item.key}}" bindchange="pickMetric" disabled="{{busy || enterpriseRetry}}">
+            <view class="field between">{{metricPick[item.key] || '请选择日期'}}<image src="/assets/right.svg"/></view>
+          </picker>
+        </view>
+      </view>
+    </block>
+    <view wx:else class="card">
+      <view>{{view.name}}（{{view.displayUnit}}） · V{{view.version}}</view>
+      <view class="small">{{view.period_start}} 至 {{view.period_end}} · {{view.directionLabel}}</view>
+    </view>
+    <view wx:if="{{metricInputUnits.value === '%'}}" class="info">目标和实绩按 % 填写，差额和阈值用百分点。例如目标 27%、实绩 25%，差额为 -2 个百分点。阈值为 2 个百分点时填 2。</view>
+    <block wx:for="{{metricNumbers}}" wx:key="key">
+      <view class="label">{{item.label}}<text wx:if="{{metricInputUnits.value}}"> · {{item.key === 'threshold' ? metricInputUnits.difference : metricInputUnits.value}}</text></view>
+      <input class="field" name="{{item.key}}" id="metric-{{item.key}}" maxlength="32" value="{{detail === 'metric' && view[item.key] !== null ? view[item.key] : ''}}" placeholder="{{item.key === 'actual' ? '留空表示待填，零请填 0' : '只填数值，不带单位'}}" disabled="{{busy || enterpriseRetry}}" adjust-position="{{false}}" bindfocus="keyboardChange" bindkeyboardheightchange="keyboardChange" bindblur="blur"/>
+    </block>
+    <view class="small">整数最多 12 位，小数最多 4 位。未达标时，不利差额达到阈值为严重偏离，否则为预警。</view>
+    <view class="label">数据来源</view>
+    <textarea class="field" name="source" id="metricSource" maxlength="200" value="{{detail === 'metric' ? view.source : ''}}" placeholder="例如：月度经营报表第 3 行" disabled="{{busy || enterpriseRetry}}" adjust-position="{{false}}" bindfocus="keyboardChange" bindkeyboardheightchange="keyboardChange" bindblur="blur"/>
+    <view class="small">刷新或离开页面会丢弃未保存的填写内容。</view>
+    <button wx:if="{{!enterpriseRetry}}" class="primary wide" form-type="submit" disabled="{{busy}}">保存指标</button>
+    <button wx:if="{{!enterpriseRetry}}" class="link wide" bindtap="editMetric" disabled="{{busy}}">取消填写</button>
+  </form>
+  <block wx:elif="{{detail === 'metrics'}}">
+    <view class="card chosen">
+      <view class="between">
+        <view class="title">企业健康度 · {{view.overall}}</view>
+        <button class="link" bindtap="editMetric" disabled="{{busy || loading}}">新增指标</button>
+      </view>
+      <view class="stats line">
+        <view wx:for="{{view.totals}}" wx:key="value" class="metric">
+          <view class="small">{{item.label}}</view>
+          <text class="{{item.value === 'critical' && item.count ? 'danger' : ''}}">{{item.count}}</text>
+        </view>
+      </view>
+      <view class="small">每个同名指标仅计截止日最新的一期；截止日相同取开始日较晚的一期。总览不受筛选影响。</view>
+      <view class="small">健康度依次看严重偏离、预警、待填实绩、达标。没有指标时显示待填实绩。</view>
+    </view>
+    <view class="label">各期指标 · {{view.total}} 条</view>
+    <view class="chips">
+      <button wx:for="{{metricFilters}}" wx:key="value" class="chip {{metricRisk === item.value ? 'on' : ''}}" data-risk="{{item.value}}" bindtap="filterMetrics" disabled="{{busy || loading}}">{{item.label}}</button>
+    </view>
+    <view wx:if="{{!view.rows.length}}" class="empty">{{metricRisk ? '本页暂无符合条件的指标' : '暂无指标，可从新增指标开始'}}</view>
+    <button wx:for="{{view.rows}}" wx:key="id" class="card row" data-index="{{index}}" bindtap="openMetric" disabled="{{busy || loading}}">
+      <view class="grow">
+        <view class="row">
+          <view class="grow">{{item.name}}</view>
+          <text class="pill {{item.risk === 'critical' ? 'alert' : item.risk === 'warning' ? 'state2' : item.risk === 'healthy' ? 'state3' : ''}}">{{item.riskLabel}}</text>
+        </view>
+        <view class="small">{{item.period_start}} 至 {{item.period_end}} · V{{item.version}}</view>
+        <view class="small">目标{{item.directionLabel}} {{item.targetText}} · 实际 {{item.actualText}}</view>
+      </view>
+      <image src="/assets/right.svg"/>
+    </button>
+  </block>
+  <block wx:else>
+    <view class="heading">{{view.name}}</view>
+    <view class="card chosen">
+      <view class="between">
+        <text class="{{view.risk === 'critical' ? 'danger' : ''}}">{{view.riskLabel}} · V{{view.version}}</text>
+        <button class="link" bindtap="editMetric" disabled="{{busy || enterpriseRetry}}">调整本期</button>
+      </view>
+      <view class="small">{{view.period_start}} 至 {{view.period_end}} · 单位：{{view.displayUnit}}</view>
+      <view class="review-pair line">
+        <view><view class="small">目标{{view.directionLabel}}</view><text class="review-number">{{view.targetText}}</text></view>
+        <view><view class="small">实际值</view><text class="review-number">{{view.actualText}}</text></view>
+      </view>
+      <view>差额（实际减目标） {{view.gapText}}</view>
+      <view>严重偏离阈值　{{view.thresholdText}}</view>
+      <view class="small line">数据来源</view>
+      <text class="reading">{{view.source}}</text>
+    </view>
+    <view class="info">经营建议　{{view.recommendation}}</view>
+    <include src="metric-impact.wxml"/>
+    <view class="label">我发起的关联决策</view>
+    <view wx:if="{{!view.links.length}}" class="small">本期暂无本人关联的决策卡。</view>
+    <view wx:for="{{view.links}}" wx:key="version" class="card">
+      <view>指标 V{{item.version}} · 决策卡 V{{item.matter_version}} · {{item.label}}</view>
+      <view class="between">
+        <button class="link" data-index="{{index}}" data-target="matter" bindtap="openMetricLink" disabled="{{busy || enterpriseRetry}}">查看决策卡</button>
+        <button class="link" data-index="{{index}}" data-target="actions" bindtap="openMetricLink" disabled="{{busy || enterpriseRetry}}">查看关联行动</button>
+      </view>
+    </view>
+    <view class="label">本期版本记录</view>
+    <view wx:for="{{view.history}}" wx:key="version" class="card">
+      <view>V{{item.version}}{{index === 0 ? ' · 当前' : ''}} · {{item.riskLabel}}</view>
+      <view>目标 {{item.targetText}} · 实际 {{item.actualText}}</view>
+      <view>差额 {{item.gapText}} · 阈值 {{item.thresholdText}}</view>
+      <view class="small reading">来源：{{item.source}}</view>
+      <view class="small reading">建议：{{item.recommendation}}</view>
+    </view>
+  </block>
+</view>

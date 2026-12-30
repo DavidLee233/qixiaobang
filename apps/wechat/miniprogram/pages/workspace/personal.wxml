@@ -1,0 +1,35 @@
+<form wx:if="{{person}}" bindsubmit="submitProfile">
+  <view class="card profile">
+    <view class="row">
+      <view class="avatar"><image src="/assets/user.svg"/></view>
+      <view class="grow">个人资料<view class="small">仅保存到当前账号</view></view>
+    </view>
+    <view class="label">昵称</view>
+    <input class="field" name="nickname" id="nickname" value="{{person.nickname}}" placeholder="最多 20 个可见字符" maxlength="200" disabled="{{busy}}" adjust-position="{{false}}" bindfocus="keyboardChange" bindkeyboardheightchange="keyboardChange" bindblur="blur"/>
+    <view class="label">职位</view>
+    <input class="field" name="position" id="position" value="{{person.position}}" placeholder="选填" maxlength="100" disabled="{{busy}}" adjust-position="{{false}}" bindfocus="keyboardChange" bindkeyboardheightchange="keyboardChange" bindblur="blur"/>
+    <view class="label">性别</view>
+    <picker name="gender" range="{{genders}}" value="{{gender}}" bindchange="changeGender" disabled="{{busy}}">
+      <view class="field between">{{genders[gender]}}<image src="/assets/right.svg"/></view>
+    </picker>
+    <button class="primary wide" form-type="submit" disabled="{{busy || loading}}">保存个人资料</button>
+  </view>
+</form>
+<view class="card">
+  <view class="title">账号与安全</view>
+  <block wx:if="{{addresses}}">
+    <view wx:for="{{channels}}" wx:key="key" class="between menu line">
+      <text>{{item.label}}</text>
+      <text wx:if="{{addresses[item.key]}}" class="small">{{addresses[item.key]}}</text>
+      <button wx:else class="link" data-channel="{{item.key}}" bindtap="openBind">绑定{{item.label}}</button>
+    </view>
+  </block>
+  <button class="row wide menu line" bindtap="openDevices"><view class="grow">管理登录设备</view><image src="/assets/right.svg"/></button>
+  <button class="row wide menu line" bindtap="openSettings"><view class="grow">设置<view class="small">版本与更新</view></view><image src="/assets/right.svg"/></button>
+  <view class="line between">
+    <button class="link" bindtap="logout" disabled="{{busy}}">退出本机</button>
+    <button class="link danger" data-scope="all" bindtap="logout" disabled="{{busy}}">退出所有设备</button>
+  </view>
+</view>
+<view class="small">当前支持资料、账号与站内通知。订阅、支付、文件管理和设备推送尚未开放。</view>
+<view class="label">站内通知</view>

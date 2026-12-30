@@ -1,0 +1,75 @@
+<block wx:if="{{!detail}}">
+  <view wx:if="{{tab === 1}}" class="hero meeting">
+    <image src="/assets/waves.svg" class="waves"/>
+    <view class="heading">会议音频与纪要</view>
+    <button bindtap="demoAudio"><image src="/assets/record.svg"/>录制会议音频</button>
+    <button bindtap="longAudio"><image src="/assets/layers.svg"/>长会议与后台分段录音</button>
+  </view>
+  <view class="heading">筛选总数：{{count}}</view>
+  <view class="chips">
+    <button wx:for="{{statuses}}" wx:key="*this" class="chip {{filters[tab-1] === index ? 'on' : ''}}" data-index="{{index}}" bindtap="filter">{{filters[tab-1] === index ? '✓ ' : ''}}{{item}}</button>
+  </view>
+  <button class="primary wide" bindtap="create">＋ 创建任务</button>
+  <view class="list">
+    <block wx:for="{{tasks[tab-1]}}" wx:key="id">
+      <button wx:if="{{!filters[tab-1] || item.status === filters[tab-1]}}" class="card row" data-index="{{index}}" bindtap="viewTask">
+        <view class="grow">{{item.name}}<view class="small">{{item.note}}</view></view>
+        <view class="pill state{{item.status}}">{{statuses[item.status]}}</view><image src="/assets/right.svg"/>
+      </button>
+    </block>
+    <view wx:if="{{!count}}" class="empty">暂无任务，可刷新或创建任务</view>
+  </view>
+</block>
+<block wx:elif="{{detail === 'create'}}">
+  <view class="info">只使用示例{{tab === 1 ? '音频' : '对话'}}，创建后保留为本地草稿。不会上传、生成或消耗帮豆。</view>
+  <view class="label">任务名称</view>
+  <input id="taskName" class="field" maxlength="50" placeholder="请输入示例任务名称" value="{{taskName}}" data-field="taskName" bindinput="readInput" adjust-position="{{false}}" bindfocus="keyboardChange" bindkeyboardheightchange="keyboardChange" bindblur="blur"/>
+  <view class="label">选择来源</view>
+  <picker range="{{sources[tab-1]}}" value="{{source < 0 ? 0 : source}}" data-field="source" bindchange="pick">
+    <view class="field">{{source < 0 ? '请选择示例来源' : sources[tab-1][source]}}　⌄</view>
+  </picker>
+  <checkbox-group bindchange="consent"><label class="row check"><checkbox value="agree" checked="{{confirmed}}" disabled="{{source < 0}}" color="#88642e"/>确认将上述来源用于此次任务</label></checkbox-group>
+  <button class="primary wide" bindtap="submitTask">创建任务</button>
+</block>
+<block wx:else>
+  <view class="heading">{{tasks[tab-1][selected].name}}</view>
+  <view class="small">{{statuses[tasks[tab-1][selected].status]}} · {{segment === 1 && tab === 2 ? '12 月 27 日 · 历史归档' : tasks[tab-1][selected].note}}</view>
+  <block wx:if="{{tasks[tab-1][selected].status === 3}}">
+    <view class="chips">
+      <button wx:for="{{sections[tab-1]}}" wx:key="*this" class="chip {{segment === index ? 'on' : ''}}" data-index="{{index}}" bindtap="segment">{{item}}</button>
+    </view>
+    <view class="copy" wx:if="{{tab === 1}}">
+      <block wx:if="{{segment === 0}}">
+        <view class="info">优先复测滨江，城西作为备选。暂不签约。</view>
+        <view class="label">投入与回收</view>首期投入按 72 万元控制，目标在 18 个月内回本。
+        <view class="label">客流复测</view>工作日 11:30 至 13:30，分开记录路过人数和进店人数。
+        <button class="link" data-index="1" bindtap="segment">查看 08:46 原话 ›</button>
+      </block>
+      <block wx:elif="{{segment === 1}}">
+        <view class="label">08:46　陈予安</view>滨江那间离写字楼近，报的是每月 3.6 万元。上次只看了早高峰，午饭时段还没有数。
+        <view class="label">28:14　林知远</view>我来核对三份报价，也跟业主谈谈，看看能不能给两个月装修免租期。
+      </block>
+      <block wx:else>
+        <view class="label">12 月 30 日 · 陈予安</view>复测滨江午间客流。
+        <view class="label">12 月 31 日 · 林知远</view>争取两个月装修免租期。
+      </block>
+    </view>
+    <view wx:else class="copy">
+      <block wx:if="{{!segment}}">
+        <view class="info">滨江预计 14 个月回本，建议先洽谈滨江，保留城西作为备选。</view>
+        <view class="label">三处商圈对比</view>
+        <view class="line between">滨江星光大道 · 月租 3.6 万元<text>14 个月</text></view>
+        <view class="line between">城西银泰城 · 月租 4.2 万元<text>18 个月</text></view>
+        <view class="line between">湖滨商圈 · 月租 6.8 万元<text>22 个月</text></view>
+        <view class="label">签约前核对</view>按投入 72 万元测算，月均净现金流需达到 4 万元，才能在 18 个月内回本。
+      </block>
+      <block wx:else>
+        <view class="info">历史归档 · 报价尚未核实，暂不估算回本周期。</view>
+        <view class="label">优先考察滨江与城西</view>滨江靠近写字楼，城西客流以周边居民为主。签约前应核对装修与物业条款。
+      </block>
+      <button class="link" bindtap="showSource">查看来源 ›</button>
+    </view>
+  </block>
+  <view wx:else class="info space">{{taskTips[tasks[tab-1][selected].status]}}</view>
+  <button class="link wide space" bindtap="back">返回任务列表</button>
+</block>

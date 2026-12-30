@@ -1,0 +1,49 @@
+<view class="review">
+  <view class="small">批准事项 V{{view.matter_version}} · {{view.option_name}}</view>
+  <view class="heading">{{view.goal}}</view>
+  <view class="card">
+    <view class="small">批准时的衡量指标</view>
+    <text class="reading">{{view.metric}}</text>
+    <view class="line">共 {{view.total}} 项 · 已完成 {{view.completed}} · 已取消 {{view.cancelled}}</view>
+    <view>已复盘 {{view.reviewed}} · 达标 {{view.met_count}}</view>
+  </view>
+  <view class="info">各行动的统计期间、单位和口径可能不同。综合实绩请按统一口径单独填报，不累加各项指标。</view>
+  <view wx:if="{{view.evaluation}}" class="card {{view.evaluation.stale ? '' : 'chosen'}}">
+    <view class="between">
+      <text>综合评价 V{{view.evaluation.version}}</text>
+      <text class="pill {{view.evaluation.stale ? 'state2' : 'state3'}}">{{view.evaluation.stale ? '已失效 · 待重评' : '当前评价'}}</text>
+    </view>
+    <view wx:if="{{view.evaluation.stale}}" class="info alert">行动或复盘已变化。以下为旧评价，仅供对照。</view>
+    <view class="small">{{view.evaluation.period_start}} 至 {{view.evaluation.period_end}}</view>
+    <view class="reading">{{view.evaluation.indicator}}（{{view.evaluation.unit}}）</view>
+    <view>目标{{view.evaluation.directionLabel}} {{view.evaluation.target}} · 实际 {{view.evaluation.actual}}</view>
+    <view class="review-number">差额 {{view.evaluation.variance}} · {{view.evaluation.met ? '已达标' : '未达标'}}</view>
+    <block wx:for="{{summaryParagraphs}}" wx:key="key">
+      <view class="small line">{{item.label}}</view>
+      <text class="reading" selectable="{{true}}">{{view.evaluation[item.key]}}</text>
+    </block>
+    <view class="line">下一步　{{view.evaluation.nextLabel}}</view>
+  </view>
+  <view class="label">全部行动</view>
+  <view wx:if="{{!view.items.length}}" class="empty">该批准版本尚未派发行动</view>
+  <view wx:for="{{view.items}}" wx:key="action_id" class="card">
+    <view>{{item.title}}</view>
+    <view class="small">{{item.label}} · {{item.progress}}%{{item.status === 'cancelled' ? ' · 不计入评价门槛' : ''}}</view>
+    <block wx:if="{{item.review}}">
+      <view class="small line">复盘 V{{item.review.version}} · {{item.review.statusLabel}}</view>
+      <view class="small">{{item.review.period_start}} 至 {{item.review.period_end}}</view>
+      <view class="reading">{{item.review.indicator}}（{{item.review.unit}}）</view>
+      <view>目标{{item.review.directionLabel}} {{item.review.target}} · 实际 {{item.review.actual}}</view>
+      <view>差额 {{item.review.variance}} · {{item.review.met ? '已达标' : '未达标'}}</view>
+    </block>
+    <view wx:elif="{{item.status !== 'cancelled'}}" class="small">尚未复盘</view>
+  </view>
+  <view wx:if="{{view.blocked}}" class="info">{{view.blocked}}</view>
+  <button wx:elif="{{!reviewEditing}}" class="primary wide" bindtap="editSummary" disabled="{{busy || loading}}">{{view.evaluation ? '重新评价' : '填写综合评价'}}</button>
+  <form wx:else id="summaryForm" bindsubmit="saveSummary">
+    <view class="info">请核对本次统计期间和数据出处。刷新或离开会丢弃未提交的内容。</view>
+    <include src="measurement.wxml"/>
+    <button wx:if="{{!enterpriseRetry}}" class="primary wide" form-type="submit" disabled="{{busy}}">提交综合评价</button>
+    <button wx:if="{{!enterpriseRetry}}" class="link wide" bindtap="editSummary" disabled="{{busy}}">取消填写</button>
+  </form>
+</view>

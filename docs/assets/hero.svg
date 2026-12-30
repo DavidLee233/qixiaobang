@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 300" role="img" aria-label="企小帮经营决策工作台">
+<defs>
+ <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#20252b"/><stop offset="1" stop-color="#343333"/></linearGradient>
+ <linearGradient id="gold" x2="1" y2="1"><stop stop-color="#f5df9e"/><stop offset="1" stop-color="#ac854a"/></linearGradient>
+ <pattern id="grid" width="26" height="26" patternUnits="userSpaceOnUse"><path d="M26 0H0V26" fill="none" stroke="#fff" stroke-opacity=".05"/></pattern>
+</defs>
+<rect width="1120" height="300" rx="17" fill="url(#bg)"/><rect width="1120" height="300" rx="17" fill="url(#grid)"/>
+<g fill="none" stroke="#d6b47b" stroke-opacity=".26">
+ <ellipse cx="945" cy="158" rx="178" ry="100"/><ellipse cx="945" cy="158" rx="145" ry="79"/><ellipse cx="945" cy="158" rx="111" ry="59"/>
+ <path d="M727 240L835 190 918 204 1014 108 1120 69" stroke-width="2"/>
+</g>
+<g transform="translate(800 42)">
+ <rect x="19" y="27" width="242" height="183" rx="16" fill="#191d22" stroke="#5b5141" transform="rotate(7 140 118)"/>
+ <rect x="0" y="15" width="244" height="184" rx="16" fill="#33343a" stroke="#a88c58"/>
+ <rect x="18" y="32" width="35" height="5" rx="2.5" fill="#d6b47b"/><rect x="18" y="48" width="102" height="7" rx="3.5" fill="#eee2cc"/>
+ <path d="M19 145L56 131 87 137 124 108 157 117 196 82 224 91" fill="none" stroke="#e6c78c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+ <path d="M19 158H223" stroke="#69635b"/><g fill="#847253"><rect x="20" y="170" width="45" height="8" rx="4"/><rect x="75" y="170" width="37" height="8" rx="4"/></g>
+ <circle cx="196" cy="82" r="5" fill="#f7dfa6"/>
+</g>
+<g font-family="'Microsoft YaHei','PingFang SC',sans-serif">
+ <rect x="43" y="35" width="42" height="42" rx="12" fill="url(#gold)"/>
+ <path d="M54 51h20m-16-5h13m-19 12h24m-19 0v10m14-10v10m-10-1h6" stroke="#28282a" stroke-width="2.7" stroke-linecap="round" fill="none"/>
+ <text x="98" y="64" font-size="20" fill="#e6c88e" font-weight="600">QIXIAOBANG</text>
+ <text x="43" y="145" font-size="46" fill="#fff7e7" font-weight="700">企小帮</text>
+ <text x="45" y="190" font-size="24" fill="#ead6aa" font-weight="500">企业经营决策工作台</text>
+ <text x="45" y="234" font-size="16" fill="#c0c3c6">从经营问题到行动复盘，让企业经验持续沉淀。</text>
+</g></svg>

@@ -1,0 +1,30 @@
+<view class="card">
+  <view class="label">版本记录</view>
+  <picker range="{{noteLabels}}" value="{{noteIndex}}" bindchange="changeNoteVersion" disabled="{{!noteLabels.length}}">
+    <view class="field">{{noteLabels[noteIndex] || '暂无版本'}} ▾</view>
+  </picker>
+  <view class="label">搜索更新内容</view>
+  <input class="field" value="{{noteQuery}}" placeholder="输入标题、日期或前后端内容" bindinput="searchNotes" />
+  <view wx:if="{{noteQuery}}" class="small">选择匹配记录可跳转到对应版本和日期</view>
+  <button wx:for="{{noteHits}}" wx:key="id" class="row wide menu line" data-index="{{index}}" bindtap="chooseNote">
+    <view class="grow">{{item.title}}<view class="small">{{item.label}}</view></view><text>›</text>
+  </button>
+  <view wx:if="{{noteQuery && !noteHits.length}}" class="small">没有匹配的更新</view>
+</view>
+<view wx:if="{{noteVersions.length}}" class="card">
+  <view class="heading">v{{noteVersions[noteIndex].version}}</view>
+  <view class="small">{{noteVersions[noteIndex].status}}</view>
+  <picker range="{{noteDates}}" value="{{noteDateIndex}}" bindchange="changeNoteDate" disabled="{{!noteDates.length}}">
+    <view class="field">{{noteDates[noteDateIndex] || '暂无日期'}} ▾</view>
+  </picker>
+  <view wx:for="{{noteGroups}}" wx:key="level" class="line">
+    <view class="title">{{item.level}}</view>
+    <view wx:if="{{item.empty}}" class="small">当日无记录</view>
+    <block wx:else>
+      <view class="label">前端</view>
+      <view wx:for="{{item.front}}" wx:for-item="line" wx:key="*this" class="reading">• {{line}}</view>
+      <view class="label">后端</view>
+      <view wx:for="{{item.back}}" wx:for-item="line" wx:key="*this" class="reading">• {{line}}</view>
+    </block>
+  </view>
+</view>

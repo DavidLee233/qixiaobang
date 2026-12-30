@@ -1,0 +1,51 @@
+<view wx:if="{{legal}}" class="card reading">{{legal}}</view>
+<view hidden="{{legal !== ''}}" class="auth">
+  <block wx:if="{{!signedIn}}">
+    <view class="hero">
+      <image src="/assets/waves.svg" class="waves" mode="aspectFill"/>
+      <view class="headline">{{action === 'register' ? '创建企小帮账号' : action === 'reset' ? '重置登录密码' : '登录企小帮'}}</view>
+      <view class="subtitle">{{action === 'legacy' ? '使用原用户名和密码' : '使用手机号或邮箱'}}</view>
+    </view>
+    <view class="chips space">
+      <button wx:for="{{modes}}" wx:key="key" class="chip {{action === item.key ? 'on' : ''}}" data-action="{{item.key}}" bindtap="chooseAuth">{{item.label}}</button>
+    </view>
+    <view wx:if="{{action !== 'legacy'}}" class="chips">
+      <button wx:for="{{channels}}" wx:key="key" class="chip {{channel === item.key ? 'on' : ''}}" data-channel="{{item.key}}" bindtap="chooseAuth">{{item.label}}</button>
+    </view>
+  </block>
+  <view wx:else class="info">验证新的{{channel === 'phone' ? '手机号' : '邮箱'}}和当前密码。绑定后可用该方式登录当前账号。</view>
+  <form wx:for="{{formKeys}}" wx:key="*this" bindsubmit="submitAuth">
+    <view class="label">{{action === 'legacy' ? '原用户名' : channel === 'phone' ? '手机号' : '邮箱'}}</view>
+    <input id="target" class="field" name="target" value="{{target}}" maxlength="254" disabled="{{busy}}" placeholder="{{action === 'legacy' ? '请输入原用户名' : channel === 'phone' ? '11 位手机号，可带 +86' : '请输入邮箱地址'}}" bindinput="targetInput" adjust-position="{{false}}" bindfocus="keyboardChange" bindkeyboardheightchange="keyboardChange" bindblur="blur"/>
+    <block wx:if="{{action !== 'password' && action !== 'legacy'}}">
+      <view class="label">验证码</view>
+      <view class="row code">
+        <input id="code" class="field" name="code" type="number" maxlength="6" placeholder="6 位数字" adjust-position="{{false}}" bindfocus="keyboardChange" bindkeyboardheightchange="keyboardChange" bindblur="blur"/>
+        <button class="link" disabled="{{busy || wait > 0}}" bindtap="sendCode">{{wait ? wait + ' 秒后重发' : '获取验证码'}}</button>
+      </view>
+      <view wx:if="{{hint}}" class="small">{{hint}}</view>
+    </block>
+    <block wx:if="{{action !== 'code'}}">
+      <view class="label">{{action === 'reset' ? '新密码' : action === 'bind' ? '当前密码' : '密码'}}</view>
+      <input id="password" class="field" name="password" password="{{true}}" maxlength="256" placeholder="10 至 256 位" adjust-position="{{false}}" bindfocus="keyboardChange" bindkeyboardheightchange="keyboardChange" bindblur="blur"/>
+      <view wx:if="{{action === 'register' || action === 'reset'}}" class="small">新密码至少包含 4 种不同字符，不能全为数字。首尾空格不计入最短长度。</view>
+      <view wx:if="{{action === 'reset'}}" class="small">重置后所有设备都需要重新登录。</view>
+    </block>
+    <block wx:if="{{action === 'register'}}">
+      <view class="label">企业邀请令牌（选填）</view>
+      <input id="invite" class="field" name="invite" password="{{true}}" maxlength="200" placeholder="有邀请时填写" adjust-position="{{false}}" bindfocus="keyboardChange" bindkeyboardheightchange="keyboardChange" bindblur="blur"/>
+      <view class="small">不填将申请创建独立企业并成为管理员，能否注册由服务端决定。</view>
+      <view class="row">
+        <button class="link" data-kind="terms" bindtap="showLegal">查看用户协议</button>
+        <button class="link" data-kind="privacy" bindtap="showLegal">查看隐私说明</button>
+      </view>
+      <checkbox-group name="consent">
+        <label class="row check"><checkbox value="agree" color="#88642e"/>我已阅读并同意用户协议和隐私说明</label>
+      </checkbox-group>
+    </block>
+    <view wx:if="{{error}}" class="info alert">{{error}}</view>
+    <view wx:if="{{hint && (action === 'password' || action === 'legacy')}}" class="info success">{{hint}}</view>
+    <button class="primary wide" form-type="submit" disabled="{{busy}}" loading="{{busy}}">{{action === 'register' ? '同意并注册' : action === 'reset' ? '重置密码' : action === 'bind' ? '确认绑定' : '登录'}}</button>
+    <view wx:if="{{!signedIn}}" class="small space">本机只保存随机设备标识。小程序关闭并释放后，需重新登录。</view>
+  </form>
+</view>

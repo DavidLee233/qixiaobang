@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="long_upload_channel">长会议自动上传</string>
+    <string name="long_upload_title">企小帮 · 长会议自动上传已开启</string>
+    <string name="long_upload_text">分段完成后自动上传。可在应用内停止自动上传。</string>
+</resources>

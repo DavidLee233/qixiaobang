@@ -1,0 +1,12 @@
+.git
+.venv
+.tools
+apps
+tests
+docs
+spikes
+**/__pycache__
+**/.runtime
+**/.env
+infra/secrets
+artifacts

@@ -1,0 +1,109 @@
+<block wx:if="{{detail === 'matters'}}">
+  <view class="info">{{view.sourceLabel ? '与这条' + view.sourceLabel + '关联的本人事项' : '我发起的事项和指定我决策的事项'}} · 共 {{view.total}} 条</view>
+  <view wx:if="{{!view.rows.length}}" class="empty">本页暂无经营事项</view>
+  <button wx:for="{{view.rows}}" wx:key="id" class="card row {{item.can_decide ? 'chosen' : ''}}" data-index="{{index}}" bindtap="openMatter">
+    <view class="grow">{{item.title}}
+      <view class="small">{{item.is_owner ? '我发起' : '指定我决策'}} · V{{item.version}} · {{item.date}}</view>
+    </view>
+    <text class="pill {{item.can_decide ? 'state2' : item.status === 'approved' ? 'state3' : ''}}">{{item.can_decide ? '待我处理' : item.label}}</text>
+    <image src="/assets/right.svg"/>
+  </button>
+</block>
+<block wx:else>
+  <view wx:if="{{detail === 'snapshot'}}" class="info">历史快照 · 仅供查阅，返回决策卡可查看最新状态。</view>
+  <view class="heading">{{view.title}}</view>
+  <view wx:if="{{detail === 'matter' && matterReturn.detail === 'metric' && view.status === 'draft'}}" class="info">当前是本人决策草稿，请在支持编辑的客户端核对决策卡并提交审批。批准后可派发行动。</view>
+  <view class="between">
+    <text>V{{view.version}} · {{view.label}}</text>
+    <text class="small">{{view.is_owner ? '我发起' : '指定我决策'}}</text>
+  </view>
+  <view class="small">更新于 {{view.updated_at}}</view>
+  <view wx:if="{{view.approverLabel}}" class="small">决策人　{{view.approverLabel}}</view>
+  <view wx:if="{{view.reason || view.selectedName}}" class="card list chosen">
+    <view wx:if="{{view.selectedName}}">已批准方案　{{view.selectedName}}</view>
+    <view class="small">处理理由</view>
+    <text class="reading" selectable="{{true}}">{{view.reason}}</text>
+  </view>
+
+  <view wx:if="{{detail === 'matter'}}" class="between actions">
+    <button class="link" bindtap="openActions" disabled="{{busy || loading}}">查看关联行动</button>
+    <button wx:if="{{view.canDispatch}}" class="primary" bindtap="openDispatch" disabled="{{busy || loading}}">派发行动</button>
+  </view>
+  <button wx:if="{{detail === 'matter' && lessonAdmin && view.canDispatch}}" class="card row chosen" bindtap="openSummary" disabled="{{busy || loading}}">
+    <view class="grow">综合复盘<view class="small">对照本批准版本的全部行动，评价整体经营结果</view></view>
+    <image src="/assets/right.svg"/>
+  </button>
+  <view class="label">经营问题</view>
+  <view class="card reading">
+    <text selectable="{{true}}">{{view.card.question}}</text>
+    <view class="small line">目标</view>
+    <text selectable="{{true}}">{{view.card.goal}}</text>
+  </view>
+  <view class="label">事实与依据</view>
+  <view wx:if="{{!view.card.facts.length}}" class="info">尚未填写事实</view>
+  <view wx:for="{{view.card.facts}}" wx:key="index" class="card">
+    <view class="between">
+      <text class="small">事实 {{index + 1}}</text>
+      <text class="pill {{item.verified ? 'state3' : 'state2'}}">{{item.verified ? '已核实' : '待核实'}}</text>
+    </view>
+    <text class="reading" selectable="{{true}}">{{item.statement}}</text>
+    <view class="small line reading">手填出处　{{item.source}}</view>
+  </view>
+  <view wx:if="{{view.is_owner && view.card.sources.length}}" class="card">
+    <view class="small">关联来源 · 编号仅自己可见</view>
+    <view wx:for="{{view.card.sources}}" wx:key="index" class="line">{{item.label}} · V{{item.version}}<view class="small">{{item.id}}</view></view>
+  </view>
+  <view class="card reading">
+    <view class="small">待验证假设</view>{{view.card.assumptions || '未填写'}}
+    <view class="small line">信息缺口</view>{{view.card.gaps || '未填写'}}
+    <view class="small line">推断</view>{{view.card.inference || '未填写'}}
+  </view>
+
+  <view class="label">方案比较</view>
+  <view wx:if="{{!view.card.options.length}}" class="info">尚未填写方案</view>
+  <view wx:for="{{view.card.options}}" wx:key="id" class="card reading {{item.id === view.selected_option_id ? 'chosen' : ''}}">
+    <view>{{index + 1}}. {{item.name}}<text wx:if="{{item.id === view.selected_option_id}}" class="pill state3">已批准</text></view>
+    <view class="small line">收益</view>{{item.benefit || '未填写'}}
+    <view class="small line">风险</view>{{item.risk || '未填写'}}
+    <view class="small line">成本</view>{{item.cost || '未填写'}}
+  </view>
+  <view class="label">建议与后续</view>
+  <view class="card reading">
+    <view class="small">建议</view>{{view.card.recommendation || '未填写'}}
+    <view class="small line">反方意见</view>{{view.card.dissent || '未填写'}}
+    <view class="small line">下一步</view>{{view.card.next_step || '未填写'}}
+    <view class="small line">衡量指标</view>{{view.card.metric || '未填写'}}
+  </view>
+
+  <form wx:if="{{detail === 'matter' && view.can_decide}}" bindsubmit="confirmDecision">
+    <view class="label">处理当前版本 · V{{view.version}}</view>
+    <view class="chips">
+      <button wx:for="{{outcomes}}" wx:key="value" class="chip {{outcome === item.value ? 'on' : ''}}" disabled="{{busy}}" data-outcome="{{item.value}}" bindtap="chooseOutcome">{{item.label}}</button>
+    </view>
+    <block wx:if="{{outcome === 'approved'}}">
+      <view class="small">选择一个批准方案</view>
+      <button wx:for="{{view.card.options}}" wx:key="id" class="card row {{selected_option_id === item.id ? 'chosen' : ''}}" data-index="{{index}}" bindtap="chooseOption" disabled="{{busy}}">
+        <view class="grow">{{index + 1}}. {{item.name}}</view>
+        <text wx:if="{{selected_option_id === item.id}}" class="pill state2">已选</text>
+      </button>
+    </block>
+    <view class="label">处理理由</view>
+    <textarea class="field" id="matterReason" name="reason" maxlength="2000" placeholder="{{outcome === 'needs_info' ? '请说明需要补充的事实或材料' : '必填，最多 2000 个字'}}" disabled="{{busy}}" adjust-position="{{false}}" bindfocus="keyboardChange" bindkeyboardheightchange="keyboardChange" bindblur="blur"/>
+    <view wx:if="{{decisionError}}" class="info alert">{{decisionError}}</view>
+    <button class="primary wide list" form-type="submit" disabled="{{busy || loading || !outcome}}">{{busy ? '提交中…' : '确认处理'}}</button>
+  </form>
+  <block wx:if="{{detail === 'matter'}}">
+    <view class="label">版本记录</view>
+    <view class="small">{{view.is_owner ? '全部可见版本' : '仅本轮提交与处理记录'}} · 点击查看快照</view>
+    <view wx:if="{{!view.history.length}}" class="empty">暂无版本记录</view>
+    <button wx:for="{{view.history}}" wx:key="version" class="card row list" data-index="{{index}}" bindtap="openVersion" disabled="{{busy}}">
+      <view class="grow">V{{item.version}} · {{item.label}}
+        <view class="small">{{item.at}}</view>
+        <view class="small">操作人　{{item.actor_id}}</view>
+        <view wx:if="{{item.selected_option_id}}" class="small">方案编号　{{item.selected_option_id}}</view>
+        <view wx:if="{{item.reason}}" class="line">{{item.reason}}</view>
+      </view>
+      <image src="/assets/right.svg"/>
+    </button>
+  </block>
+</block>

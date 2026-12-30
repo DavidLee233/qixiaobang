@@ -1,0 +1,32 @@
+<view class="label">统计期间（北京时间）</view>
+<view class="review-pair">
+  <view wx:for="{{periodFields}}" wx:key="key">
+    <view class="small">{{item.label}}</view>
+    <picker mode="date" start="0001-01-01" end="{{reviewToday}}" value="{{reviewPick[item.key] || reviewToday}}" data-field="{{item.key}}" bindchange="pickReview" disabled="{{busy || reviewRetry || enterpriseRetry}}">
+      <view class="field between">{{reviewPick[item.key] || '请选择日期'}}<image src="/assets/right.svg"/></view>
+    </picker>
+  </view>
+</view>
+<view class="label">指标口径</view>
+<input class="field" name="indicator" id="indicator" maxlength="100" value="{{view.evaluation ? view.evaluation.indicator : view.review ? view.review.indicator : ''}}" placeholder="如同店含税销售额，最多 100 字" disabled="{{busy || reviewRetry || enterpriseRetry}}" adjust-position="{{false}}" bindfocus="keyboardChange" bindkeyboardheightchange="keyboardChange" bindblur="blur"/>
+<view class="label">单位</view>
+<input class="field" name="unit" id="unit" maxlength="20" value="{{view.evaluation ? view.evaluation.unit : view.review ? view.review.unit : ''}}" placeholder="如万元、%、天" disabled="{{busy || reviewRetry || enterpriseRetry}}" adjust-position="{{false}}" bindfocus="keyboardChange" bindkeyboardheightchange="keyboardChange" bindblur="blur"/>
+<view class="label">达标方向</view>
+<view class="chips">
+  <button wx:for="{{reviewChoices.direction}}" wx:key="value" class="chip {{reviewPick.direction === item.value ? 'on' : ''}}" data-field="direction" data-value="{{item.value}}" bindtap="pickReview" disabled="{{busy || reviewRetry || enterpriseRetry}}">{{item.label}}</button>
+</view>
+<view class="review-pair">
+  <view wx:for="{{valueFields}}" wx:key="key">
+    <view class="small">{{item.label}}</view>
+    <input class="field" type="text" name="{{item.key}}" id="value-{{item.key}}" maxlength="64" value="{{view.evaluation ? view.evaluation[item.key] : view.review ? view.review[item.key] : ''}}" placeholder="请输入数值" disabled="{{busy || reviewRetry || enterpriseRetry}}" adjust-position="{{false}}" bindfocus="keyboardChange" bindkeyboardheightchange="keyboardChange" bindblur="blur"/>
+  </view>
+</view>
+<view class="small">可填负数，整数最多 12 位，小数最多 6 位。单位单独填写。</view>
+<block wx:for="{{detail === 'summary' ? summaryParagraphs : reviewParagraphs}}" wx:key="key">
+  <view class="label">{{item.label}}</view>
+  <textarea class="field" name="{{item.key}}" id="paragraph-{{item.key}}" maxlength="1000" value="{{view.evaluation ? view.evaluation[item.key] : view.review ? view.review[item.key] : ''}}" placeholder="{{item.hint}}" disabled="{{busy || reviewRetry || enterpriseRetry}}" adjust-position="{{false}}" bindfocus="keyboardChange" bindkeyboardheightchange="keyboardChange" bindblur="blur"/>
+</block>
+<view class="label">下一步</view>
+<view class="chips">
+  <button wx:for="{{reviewChoices.next_step}}" wx:key="value" class="chip {{reviewPick.next_step === item.value ? 'on' : ''}}" data-field="next_step" data-value="{{item.value}}" bindtap="pickReview" disabled="{{busy || reviewRetry || enterpriseRetry}}">{{item.label}}</button>
+</view>

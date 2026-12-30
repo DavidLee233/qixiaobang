@@ -1,0 +1,9 @@
+{
+  "pages": ["pages/workspace/index"],
+  "window": {
+    "navigationStyle": "custom",
+    "navigationBarTextStyle": "black",
+    "navigationBarTitleText": "企小帮",
+    "backgroundColor": "#faf9f6"
+  }
+}

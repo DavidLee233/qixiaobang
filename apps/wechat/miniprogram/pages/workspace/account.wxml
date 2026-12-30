@@ -1,0 +1,16 @@
+<button class="row wide" bindtap="showAccount">
+  <view class="avatar">林</view>
+  <view class="grow">林知远<view class="small">个人资料 · 示例成员</view></view>
+  <image src="/assets/right.svg"/>
+</button>
+<view class="card list">
+  <view class="stats">
+    <view wx:for="{{stats}}" wx:key="label" class="metric"><view class="small">{{item.label}}</view>{{item.value}}</view>
+  </view>
+  <view class="small">仅为示例统计，企业完成度按已发布资料计算。</view>
+</view>
+<button wx:for="{{account}}" wx:key="label" class="row wide menu {{index === 7 ? 'line' : ''}}" bindtap="showAccount" data-index="{{index}}">
+  <view class="grow">{{item.label}}<view wx:if="{{index === 7}}" class="small">概要与四步草稿</view></view>
+  <image src="/assets/right.svg"/>
+</button>
+<view class="line between"><text class="small">第三阶段 · 合成数据</text><button class="link" bindtap="reset">重置演示</button></view>

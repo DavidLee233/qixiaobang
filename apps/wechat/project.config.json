@@ -1,0 +1,7 @@
+{
+  "appid": "touristappid",
+  "projectname": "qixiaobang-offline",
+  "compileType": "miniprogram",
+  "miniprogramRoot": "miniprogram/",
+  "setting": { "es6": true, "postcss": true, "minified": false, "urlCheck": true }
+}

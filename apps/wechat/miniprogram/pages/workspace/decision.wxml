@@ -1,0 +1,45 @@
+<block wx:if="{{!detail}}">
+  <view class="row quick">
+    <button data-key="knowledge" bindtap="shortcut"><image src="/assets/book.svg"/>知识库</button>
+    <button data-key="history" bindtap="shortcut"><image src="/assets/history.svg"/>历史</button>
+    <button data-key="new" bindtap="shortcut">＋ 新对话</button>
+  </view>
+  <view class="hero">
+    <image src="/assets/waves.svg" class="waves" mode="scaleToFill"/>
+    <view class="headline">让经营问题，更清晰</view>
+    <view class="subtitle">结合企业资料，梳理问题与行动方向</view>
+  </view>
+  <view class="heading space">从一个问题开始</view>
+  <button wx:for="{{templates}}" wx:key="*this" class="card row template {{question === item ? 'chosen' : ''}}" data-index="{{index}}" bindtap="fill">
+    <text class="grow">{{item}}</text><image class="arrow" src="/assets/upRight.svg"/>
+  </button>
+  <textarea id="question" class="field space" value="{{question}}" data-field="question" maxlength="20000" placeholder="描述你的经营问题…" bindinput="readInput" adjust-position="{{false}}" bindfocus="keyboardChange" bindkeyboardheightchange="keyboardChange" bindblur="blur"/>
+  <view class="row actions">
+    <button class="square" aria-label="附件" data-key="files" bindtap="shortcut"><image src="/assets/paperclip.svg"/></button>
+    <button class="square" aria-label="短语音输入" data-key="voice" bindtap="shortcut"><image src="/assets/mic.svg"/></button>
+    <button class="primary end" bindtap="enter">进入对话</button>
+  </view>
+  <view class="small">模板仅填入输入框。发送后可手动刷新查看回答生成进度。</view>
+</block>
+<block wx:elif="{{detail === 'history'}}">
+  <view class="info">选择示例话题，填入对话草稿。</view>
+  <button wx:for="{{topics}}" wx:key="*this" class="card row" data-index="{{index}}" bindtap="topic">
+    <text class="grow">{{item}}</text><image src="/assets/right.svg"/>
+  </button>
+</block>
+<block wx:else>
+  <view wx:for="{{messages}}" wx:key="id" id="msg{{index}}" class="card"><view class="small">{{item.label}}</view><text selectable="{{true}}">{{item.body}}</text></view>
+  <view class="label">消息正文</view>
+  <textarea id="draft" class="field" value="{{draft}}" maxlength="20000" data-field="draft" placeholder="输入你的问题" bindinput="readInput" adjust-position="{{false}}" bindfocus="keyboardChange" bindkeyboardheightchange="keyboardChange" bindblur="blur"/>
+  <view class="label">分析方式</view>
+  <picker range="{{modes}}" value="{{mode}}" data-field="mode" bindchange="pick"><view class="field">{{modes[mode]}}　⌄</view></picker>
+  <checkbox-group bindchange="references" wx:if="{{!pending}}">
+    <label wx:for="{{referenceNames}}" wx:key="*this" class="row check"><checkbox color="#88642e" value="{{index}}"/>{{item}}</label>
+  </checkbox-group>
+  <view class="small">仅演示本次选择。问题不会发送到模型，回复为固定示例。</view>
+  <view id="result" class="space">
+    <view wx:if="{{pending}}" class="info">示例问题已提交，请刷新查看结果。</view>
+    <button wx:else class="primary wide" bindtap="send">发送问题</button>
+    <button class="link wide" bindtap="refresh">刷新消息和任务</button>
+  </view>
+</block>

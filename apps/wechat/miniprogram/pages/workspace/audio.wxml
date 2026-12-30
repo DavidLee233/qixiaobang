@@ -1,0 +1,18 @@
+<view class="info">前台模拟录音 · 不采集声音，不生成文件。时长与转写均为固定样本。</view>
+<block wx:if="{{audioState !== 'done'}}">
+  <view class="hero meeting">
+    <image src="/assets/waves.svg" class="waves"/>
+    <view class="heading">{{audioState === 'paused' ? '已暂停' : '模拟录音中'}} · 00:12</view>
+    <button bindtap="toggleAudio">{{audioState === 'paused' ? '继续录音' : '暂停录音'}}</button>
+  </view>
+  <button class="primary wide" bindtap="stopAudio">结束录音</button>
+</block>
+<block wx:elif="{{tab === 0}}">
+  <view class="label">确认转写文字</view>
+  <textarea id="transcript" class="field" value="{{transcript}}" data-field="transcript" maxlength="500" bindinput="readInput" adjust-position="{{false}}" bindfocus="keyboardChange" bindkeyboardheightchange="keyboardChange" bindblur="blur"/>
+  <button class="primary wide space" bindtap="useAudio">填入问题</button>
+</block>
+<block wx:else>
+  <view class="card">杭州首店讨论会.wav · 00:12</view>
+  <button class="primary wide" bindtap="useAudio">用于创建会议任务</button>
+</block>

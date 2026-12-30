@@ -1,0 +1,39 @@
+<block wx:if="{{!detail}}">
+  <view>管理长期记忆；对话可按次选择召回已确认且有效的记忆。</view>
+  <view class="between">
+    <button class="link" data-action="candidate" bindtap="memoryAction">查看自动记忆候选</button>
+    <button class="link" data-action="policy" bindtap="memoryAction">自动记忆记录方式</button>
+  </view>
+  <input class="field" id="query" placeholder="搜索名称或内容" value="{{query}}" bindinput="search" confirm-type="search" adjust-position="{{false}}" bindfocus="keyboardChange" bindkeyboardheightchange="keyboardChange" bindblur="blur"/>
+  <scroll-view scroll-x="{{true}}" class="strip" scroll-into-view="cat{{category}}">
+    <button wx:for="{{categoryNames}}" wx:key="*this" id="cat{{index}}" class="chip {{category === index ? 'on' : ''}}" data-index="{{index}}" bindtap="chooseCategory">{{category === index ? '✓ ' : ''}}{{item}}</button>
+  </scroll-view>
+  <view class="between small"><text>筛选总数：{{visible.length}}</text><text>本页激活：{{activeCount}}</text></view>
+  <view class="between actions">
+    <button class="link" bindtap="clear">重置</button>
+    <button class="primary" data-action="edit" data-index="-1" bindtap="memoryAction">新增记忆</button>
+  </view>
+  <view wx:for="{{visible}}" wx:key="id" class="card">
+    <button class="row wide" data-index="{{item.id}}" bindtap="memoryAction">
+      <view class="grow">{{item.name}}<view class="small">{{item.content}}</view></view><image src="/assets/right.svg"/>
+    </button>
+    <view class="line between">
+      <text class="small">{{categories[item.category]}}</text>
+      <view class="row">
+        <button class="link" data-index="{{item.id}}" data-action="edit" bindtap="memoryAction">编辑</button>
+        <button class="link" data-index="{{item.id}}" data-action="toggle" bindtap="memoryAction">{{item.active ? '停用' : '激活'}}</button>
+        <button class="link" data-index="{{item.id}}" data-action="delete" bindtap="memoryAction">删除</button>
+      </view>
+    </view>
+  </view>
+  <view wx:if="{{!visible.length}}" class="empty">没有匹配的记忆，试试更换分类或新增</view>
+</block>
+<block wx:else>
+  <view class="label">记忆名称</view>
+  <input class="field" id="name" data-field="name" value="{{name}}" maxlength="40" placeholder="填写示例名称" bindinput="readInput" adjust-position="{{false}}" bindfocus="keyboardChange" bindkeyboardheightchange="keyboardChange" bindblur="blur"/>
+  <view class="label">内容</view>
+  <textarea class="field" id="content" data-field="content" value="{{content}}" maxlength="300" placeholder="填写合成内容" bindinput="readInput" adjust-position="{{false}}" bindfocus="keyboardChange" bindkeyboardheightchange="keyboardChange" bindblur="blur"/>
+  <view class="label">分类</view>
+  <picker range="{{categories}}" value="{{kind}}" data-field="kind" bindchange="pick"><view class="field">{{categories[kind]}}　⌄</view></picker>
+  <button class="primary wide space" bindtap="saveMemory">保存示例记忆</button>
+</block>

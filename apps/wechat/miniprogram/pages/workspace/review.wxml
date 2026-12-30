@@ -1,0 +1,79 @@
+<view class="review">
+  <view class="small">已验收行动 V{{view.action_version}} · 批准事项 V{{view.matter_version}}</view>
+  <view class="heading">{{view.option_name}}</view>
+  <view class="card">
+    <view class="small">原定目标</view>
+    <text class="reading" selectable="{{true}}">{{view.goal}}</text>
+    <view class="small line">批准时的衡量指标</view>
+    <text class="reading" selectable="{{true}}">{{view.metric}}</text>
+  </view>
+  <view id="reviewBody">
+    <form wx:if="{{reviewEditing}}" bindsubmit="saveReview">
+      <view class="info">{{view.review ? '修改复盘 V' + view.review.version : '行动已验收，请填写实绩以核对目标。'}} 保存后可查看差额与达标结果。刷新或离开会丢弃未保存的内容。</view>
+      <include src="measurement.wxml"/>
+      <view class="info">保存复盘时不会写入记忆。之后可以单独确认经验和适用条件。</view>
+      <block wx:for="{{memoryFields}}" wx:key="key">
+        <view class="label">{{item.label}}</view>
+        <textarea class="field" name="{{item.key}}" id="memory-{{item.key}}" maxlength="1000" value="{{view.review ? view.review[item.key] : ''}}" placeholder="{{item.hint}}" disabled="{{busy || reviewRetry}}" adjust-position="{{false}}" bindfocus="keyboardChange" bindkeyboardheightchange="keyboardChange" bindblur="blur"/>
+      </block>
+      <view class="label">经验有效至（含当天）</view>
+      <picker mode="date" start="{{reviewToday}}" end="9999-12-31" value="{{reviewPick.valid_until >= reviewToday ? reviewPick.valid_until : reviewToday}}" data-field="valid_until" bindchange="pickReview" disabled="{{busy || reviewRetry}}">
+        <view class="field between">{{reviewPick.valid_until || '请选择日期'}}<image src="/assets/right.svg"/></view>
+      </picker>
+      <view class="small">按北京时间计算，以上各项均需填写。</view>
+      <button wx:if="{{!reviewRetry}}" class="primary wide" form-type="submit" disabled="{{busy || loading}}">{{busy ? '保存中…' : '保存复盘'}}</button>
+      <button wx:if="{{view.review && !reviewRetry}}" class="link wide" bindtap="editReview" disabled="{{busy}}">取消修改</button>
+    </form>
+    <block wx:elif="{{view.review}}">
+      <view class="between">
+        <text>复盘 V{{view.review.version}} · {{view.review.statusLabel}}</text>
+        <text class="pill {{view.review.met ? 'state3' : 'state2'}}">{{view.review.met ? '已达标' : '未达标'}}</text>
+      </view>
+      <view class="small">更新于 {{view.review.updated_at}}</view>
+      <view class="card list">
+        <view class="small">{{view.review.period_start}} 至 {{view.review.period_end}}</view>
+        <view class="reading">{{view.review.indicator}}（{{view.review.unit}}）</view>
+        <view class="review-pair line">
+          <view>
+            <view class="small">目标 · {{view.review.directionLabel}}</view>
+            <view class="review-number">{{view.review.target}}</view>
+          </view>
+          <view>
+            <view class="small">实际值</view>
+            <view class="review-number">{{view.review.actual}}</view>
+          </view>
+        </view>
+        <view class="line small">差额（实际值减目标值）</view>
+        <view class="review-number">{{view.review.variance}} {{view.review.unit}}</view>
+      </view>
+      <view class="card">
+        <block wx:for="{{reviewParagraphs}}" wx:key="key">
+          <view class="small {{index ? 'line' : ''}}">{{item.label}}</view>
+          <text class="reading" selectable="{{true}}">{{view.review[item.key]}}</text>
+        </block>
+        <view class="line">下一步　{{view.review.nextLabel}}</view>
+      </view>
+      <view class="card chosen">
+        <block wx:for="{{memoryFields}}" wx:key="key">
+          <view class="small {{index ? 'line' : ''}}">{{item.label}}</view>
+          <text class="reading" selectable="{{true}}">{{view.review[item.key]}}</text>
+        </block>
+        <view class="line small">有效至 {{view.review.valid_until}}（含当天）{{view.review.expired ? ' · 已过期' : ''}}</view>
+      </view>
+      <view wx:if="{{view.review.status === 'confirmed'}}" class="info">
+        已于 {{view.review.confirmed_at}} 确认写入本人在本企业的经营记忆。{{memoryControl}}
+        <button wx:if="{{lessonAdmin && !view.review.expired}}" class="link wide" bindtap="toggleSharing" disabled="{{busy || loading}}">手填脱敏版，申请企业共享</button>
+      </view>
+      <view wx:elif="{{view.review.status === 'dismissed'}}" class="info">已放弃沉淀，未写入记忆。复盘仅供查阅。</view>
+      <block wx:elif="{{!reviewRetry}}">
+        <view class="info">确认后仅将上面的经验和适用条件写入本人在本企业的经营记忆。{{memoryControl}}确认或放弃后复盘只读。</view>
+        <button class="link wide" bindtap="editReview" disabled="{{busy}}">修改复盘</button>
+        <view wx:if="{{view.review.expired}}" class="small">经验已过期，确认前请修改有效期。</view>
+        <button wx:else class="primary wide" data-operation="confirm" bindtap="resolveReview" disabled="{{busy}}">确认写入经营记忆</button>
+        <button class="link wide danger" data-operation="dismiss" bindtap="resolveReview" disabled="{{busy}}">放弃沉淀</button>
+      </block>
+    </block>
+    <view wx:if="{{reviewError}}" class="info alert">{{reviewError}}</view>
+    <button wx:if="{{reviewRetry}}" class="primary wide" bindtap="retryReview" disabled="{{busy}}">按原内容重试</button>
+  </view>
+</view>

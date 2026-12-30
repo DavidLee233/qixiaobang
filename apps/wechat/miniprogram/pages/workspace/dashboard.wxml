@@ -1,0 +1,37 @@
+<block wx:if="{{view.health}}">
+  <button class="card dash-entry dash-health" bindtap="dashboardHealth" disabled="{{busy || loading}}">
+    <view class="small">业务日 {{view.date}} · 北京时间</view>
+    <view class="between">
+      <view class="dash-overall">企业健康度 · {{view.health.overall}}</view>
+      <text>查看指标 ›</text>
+    </view>
+    <view class="stats">
+      <view class="dash-count" wx:for="{{view.health.totals}}" wx:key="value">
+        <view class="small">{{item.label}}</view>
+        <view>{{item.count}}</view>
+      </view>
+    </view>
+    <view class="small">按同名指标最新一期统计</view>
+  </button>
+  <view class="small">更新于 {{view.updated}}（北京时间）</view>
+  <view class="chips">
+    <button wx:for="{{view.groups}}" wx:key="key" class="chip" data-section="{{item.key}}" bindtap="jumpDashboard">{{item.label}} · {{item.total}}</button>
+  </view>
+</block>
+<view wx:for="{{view.groups}}" wx:key="key" wx:for-item="group" id="dash-{{group.key}}" class="card dash-section">
+  <view class="between">
+    <view class="dash-name">{{group.label}} · {{group.total}}</view>
+    <button wx:if="{{!dashboardSection && group.pages > 1}}" class="link" data-section="{{group.key}}" bindtap="moreDashboard" disabled="{{busy || loading}}">查看更多 ›</button>
+    <button wx:elif="{{!dashboardSection}}" class="link" bindtap="jumpDashboard">回顶部 ↑</button>
+  </view>
+  <view class="small">{{group.hint}}</view>
+  <view wx:if="{{!group.rows.length}}" class="line small">{{group.page > 1 ? '本页已没有待查看的内容，可返回上一页。' : group.empty}}</view>
+  <button wx:for="{{group.rows}}" wx:key="id" class="wide row line" data-section="{{group.key}}" data-index="{{index}}" bindtap="openDashboardItem" disabled="{{busy || loading}}">
+    <view class="grow">
+      <view>{{item.title}}</view>
+      <view class="small">{{item.meta}} · V{{item.version}}</view>
+      <text class="pill {{group.key === 'overdue' || group.key === 'risks' ? 'alert' : 'state2'}}">{{item.label}}</text>
+    </view>
+    <image src="/assets/right.svg"/>
+  </button>
+</view>

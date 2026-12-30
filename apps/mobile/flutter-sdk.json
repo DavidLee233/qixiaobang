@@ -1,0 +1,9 @@
+{
+  "repository": "https://github.com/flutter/flutter.git",
+  "framework_revision": "493b58a7f990b9f69491a0116208c713946ece77",
+  "flutter_version": "3.50.3",
+  "dart_version": "3.14.3",
+  "engine_revision": "95122026668d749d712dbdb069255e7385e5029f",
+  "verified_on": "2026-12-21",
+  "platform": "windows-x64"
+}

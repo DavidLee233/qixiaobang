@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 130" fill="none">
+  <circle cx="313" cy="24" r="12" fill="#d7bb7b" opacity=".65"/>
+  <path transform="translate(0 0)" stroke="#c6a96d" stroke-width=".65" opacity="0.80" d="M-18 108Q21 95 73 112T200 106C232 93 246 99 271 80S324 72 360 29"/>
+  <path transform="translate(0 3)" stroke="#c6a96d" stroke-width=".65" opacity="0.75" d="M-18 108Q21 95 73 112T200 106C232 93 246 99 271 80S324 72 360 29"/>
+  <path transform="translate(0 6)" stroke="#c6a96d" stroke-width=".65" opacity="0.70" d="M-18 108Q21 95 73 112T200 106C232 93 246 99 271 80S324 72 360 29"/>
+  <path transform="translate(0 9)" stroke="#c6a96d" stroke-width=".65" opacity="0.65" d="M-18 108Q21 95 73 112T200 106C232 93 246 99 271 80S324 72 360 29"/>
+  <path transform="translate(0 12)" stroke="#c6a96d" stroke-width=".65" opacity="0.60" d="M-18 108Q21 95 73 112T200 106C232 93 246 99 271 80S324 72 360 29"/>
+  <path transform="translate(0 15)" stroke="#c6a96d" stroke-width=".65" opacity="0.55" d="M-18 108Q21 95 73 112T200 106C232 93 246 99 271 80S324 72 360 29"/>
+  <path transform="translate(0 18)" stroke="#c6a96d" stroke-width=".65" opacity="0.50" d="M-18 108Q21 95 73 112T200 106C232 93 246 99 271 80S324 72 360 29"/>
+  <path transform="translate(0 21)" stroke="#c6a96d" stroke-width=".65" opacity="0.45" d="M-18 108Q21 95 73 112T200 106C232 93 246 99 271 80S324 72 360 29"/>
+  <path transform="translate(0 24)" stroke="#c6a96d" stroke-width=".65" opacity="0.40" d="M-18 108Q21 95 73 112T200 106C232 93 246 99 271 80S324 72 360 29"/>
+  <path transform="translate(0 27)" stroke="#c6a96d" stroke-width=".65" opacity="0.35" d="M-18 108Q21 95 73 112T200 106C232 93 246 99 271 80S324 72 360 29"/>
+  <path transform="translate(0 30)" stroke="#c6a96d" stroke-width=".65" opacity="0.30" d="M-18 108Q21 95 73 112T200 106C232 93 246 99 271 80S324 72 360 29"/>
+  <path transform="translate(0 33)" stroke="#c6a96d" stroke-width=".65" opacity="0.25" d="M-18 108Q21 95 73 112T200 106C232 93 246 99 271 80S324 72 360 29"/>
+  <path stroke="#dfc487" d="M265 30q5-1 8 3 1-4 6-5m5-8q3 0 5 2l4-3"/>
+</svg>

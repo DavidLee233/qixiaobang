@@ -1,0 +1,45 @@
+{
+  "repository": "https://github.com/google/fonts",
+  "commit": "ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9",
+  "fonttools": "4.61.1",
+  "subset_input_sha256": "3791c11991e94127698f9f03855feae942e2797d4a280a2c649e7e4a5665e018",
+  "policy": "body:GB2312+Latin+punctuation+UI; brand:UI; system fallback for missing glyphs",
+  "fonts": [
+    {
+      "file": "QxbSans-400.ttf",
+      "upstream_name": "NotoSansSC[wght].ttf",
+      "source_url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/notosanssc/NotoSansSC%5Bwght%5D.ttf",
+      "source_sha256": "a3041811a78c361b1de50f953c805e0244951c21c5bd412f7232ef0d899af0da",
+      "license_url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/notosanssc/OFL.txt",
+      "license_sha256": "1c05c68c34f9708415aada51f17e1b0092d2cea709bf4a94cd38114f9e73d7d9",
+      "sha256": "1e1ed93d0e4a0bc5a22cb15d822fe02c12130226339e45be3802a0cd4f634c4d",
+      "bytes": 2350060,
+      "glyphs": 7812,
+      "weight": 400
+    },
+    {
+      "file": "QxbSans-600.ttf",
+      "upstream_name": "NotoSansSC[wght].ttf",
+      "source_url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/notosanssc/NotoSansSC%5Bwght%5D.ttf",
+      "source_sha256": "a3041811a78c361b1de50f953c805e0244951c21c5bd412f7232ef0d899af0da",
+      "license_url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/notosanssc/OFL.txt",
+      "license_sha256": "1c05c68c34f9708415aada51f17e1b0092d2cea709bf4a94cd38114f9e73d7d9",
+      "sha256": "e01b9842263cb0c31e00ee36d1cdfaf7b72d340b1f59f73e0c2c194a9344e076",
+      "bytes": 2348324,
+      "glyphs": 7812,
+      "weight": 600
+    },
+    {
+      "file": "QxbSerif-600.ttf",
+      "upstream_name": "NotoSerifSC[wght].ttf",
+      "source_url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/notoserifsc/NotoSerifSC%5Bwght%5D.ttf",
+      "source_sha256": "050080d9255a86808f2945bffac582b31ef32bc36411ce29563b4961670c66f9",
+      "license_url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/notoserifsc/OFL.txt",
+      "license_sha256": "5e0da210fb04058a8c0087985d2d456b931c2579811a49655721d3cf0c36b6d6",
+      "sha256": "0ab462e87c291c6109560f37c7f881ec45bfe0c14c89602b698a880f3f75cd3e",
+      "bytes": 262196,
+      "glyphs": 816,
+      "weight": 600
+    }
+  ]
+}

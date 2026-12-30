@@ -1,0 +1,24 @@
+<view class="shell" style="padding-top:{{top}}px;padding-bottom:{{keyboard}}px">
+  <view class="bar row" style="height:{{height}}px;margin-right:{{right}}px">
+    <button wx:if="{{detail}}" class="square" aria-label="返回" bindtap="back"><image src="/assets/back.svg"/></button>
+    <view class="title">{{title || (online && !signedIn ? '企小帮' : titles[tab])}}</view>
+  </view>
+  <view wx:if="{{!online}}" class="notice">离线演示 · 仅限合成数据，请勿输入真实信息</view>
+  <view wx:else class="notice">在线模式 · {{signedIn ? '可处理授权事项，管理个人资料和账号' : '使用企小帮账号登录'}}</view>
+  <scroll-view class="screen" scroll-y="{{true}}" scroll-into-view="{{anchor}}">
+    <view id="start" class="body">
+      <block wx:if="{{online}}"><include src="online.wxml"/></block>
+      <block wx:elif="{{detail === 'audio'}}"><include src="audio.wxml"/></block>
+      <block wx:elif="{{tab === 0}}"><include src="decision.wxml"/></block>
+      <block wx:elif="{{tab === 1 || tab === 2}}"><include src="tasks.wxml"/></block>
+      <block wx:elif="{{tab === 3}}"><include src="memory.wxml"/></block>
+      <block wx:else><include src="account.wxml"/></block>
+    </view>
+  </scroll-view>
+  <view wx:if="{{!keyboard && !detail && (!online || (signedIn && !covered))}}" class="tabs row" style="padding-bottom:{{safe}}px">
+    <button wx:for="{{tabs}}" wx:key="*this" class="tab {{tab === index ? 'current' : ''}}" data-index="{{index}}" bindtap="switchTab" aria-label="{{item}}{{tab === index ? '，已选中' : ''}}">
+      <view class="icon"><image src="/assets/{{icons[index]}}.svg"/></view>{{item}}
+    </button>
+  </view>
+  <view wx:elif="{{!keyboard}}" style="height:{{safe}}px"></view>
+</view>

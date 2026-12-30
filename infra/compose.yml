@@ -1,0 +1,146 @@
+name: qixiaobang-dev
+services:
+  postgres:
+    image: pgvector/pgvector:1.0.0-pg17-bookworm
+    environment:
+      POSTGRES_DB: qxb
+      POSTGRES_USER: qxb_migrate
+      POSTGRES_PASSWORD: ${QXB_DB_PASSWORD:?请配置数据库迁移密码}
+      QXB_RUNTIME_PASSWORD: ${QXB_RUNTIME_PASSWORD:?请配置运行账号密码}
+    ports:
+      - "127.0.0.1:15432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init-db.sh:/docker-entrypoint-initdb.d/10-runtime.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U qxb_migrate -d qxb"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  redis:
+    image: redis:8.12.2-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  migrate:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+    environment:
+      DATABASE_URL: postgresql+psycopg://qxb_migrate:${QXB_DB_PASSWORD}@postgres/qxb
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+  api:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+    environment: &runtime
+      DATABASE_URL: postgresql+psycopg://qxb_runtime:${QXB_RUNTIME_PASSWORD}@postgres/qxb
+      REDIS_URL: redis://redis:6379/0
+      QXB_FILE_ROOT: /data/files
+      QXB_ENV: development
+      QXB_VERSION: "0.2.0"
+      QXB_BUILD: "phase2-local"
+      APP_ENV: dev
+      COMMERCE_SANDBOX: "1"
+      QXB_RELEASE_MANIFEST: /app/config/releases.json
+      QXB_UPDATE_DIRECT_HOSTS: ${QXB_UPDATE_DIRECT_HOSTS:-}
+      QXB_PLATFORM_ADMIN_IDS: ${QXB_PLATFORM_ADMIN_IDS:-}
+      QXB_MODEL_ALLOWED_HOSTS: ${QXB_MODEL_ALLOWED_HOSTS:-}
+      QXB_MODEL_LIVE_TESTS: ${QXB_MODEL_LIVE_TESTS:-0}
+      QXB_CHAT_ENABLED: ${QXB_CHAT_ENABLED:-0}
+      QXB_CHAT_STREAMING_ENABLED: ${QXB_CHAT_STREAMING_ENABLED:-0}
+      QXB_KNOWLEDGE_RETRIEVAL_MODE: ${QXB_KNOWLEDGE_RETRIEVAL_MODE:-keyword}
+      QXB_MEMORY_RETRIEVAL_MODE: ${QXB_MEMORY_RETRIEVAL_MODE:-keyword}
+      QXB_MEMORY_MODEL_ENABLED: ${QXB_MEMORY_MODEL_ENABLED:-0}
+      QXB_MEMORY_SEMANTIC_ENABLED: ${QXB_MEMORY_SEMANTIC_ENABLED:-0}
+      QXB_TASK_DAILY_REQUEST_LIMIT: ${QXB_TASK_DAILY_REQUEST_LIMIT:-0}
+      QXB_TASK_REQUESTS_PER_POINT: ${QXB_TASK_REQUESTS_PER_POINT:-0}
+      QXB_CHAT_ALLOWED_TENANTS: ${QXB_CHAT_ALLOWED_TENANTS:-}
+      QXB_CHAT_DAILY_TOKEN_LIMIT: ${QXB_CHAT_DAILY_TOKEN_LIMIT:-0}
+      QXB_CHAT_TOKENS_PER_POINT: ${QXB_CHAT_TOKENS_PER_POINT:-0}
+      QXB_TASK_ENABLED: ${QXB_TASK_ENABLED:-0}
+      QXB_ASR_ENABLED: ${QXB_ASR_ENABLED:-0}
+      QXB_ASR_PROTOCOL: ${QXB_ASR_PROTOCOL:-openai_audio_verbose}
+      QXB_ASR_BASE_URL: ${QXB_ASR_BASE_URL:-}
+      QXB_ASR_MODEL_ID: ${QXB_ASR_MODEL_ID:-}
+      QXB_ASR_ALLOWED_HOSTS: ${QXB_ASR_ALLOWED_HOSTS:-}
+      QXB_ASR_TIMEOUT_SECONDS: ${QXB_ASR_TIMEOUT_SECONDS:-30}
+      QXB_ASR_KEY_FILE: ${QXB_ASR_KEY_FILE:-}
+      QXB_TASK_ALLOWED_TENANTS: ${QXB_TASK_ALLOWED_TENANTS:-}
+      QXB_TASK_DAILY_TOKEN_LIMIT: ${QXB_TASK_DAILY_TOKEN_LIMIT:-0}
+      QXB_TASK_DAILY_AUDIO_MS_LIMIT: ${QXB_TASK_DAILY_AUDIO_MS_LIMIT:-0}
+      QXB_TASK_TOKENS_PER_POINT: ${QXB_TASK_TOKENS_PER_POINT:-0}
+      QXB_TASK_AUDIO_MS_PER_POINT: ${QXB_TASK_AUDIO_MS_PER_POINT:-0}
+      QXB_TASK_MAX_OUTPUT_TOKENS: ${QXB_TASK_MAX_OUTPUT_TOKENS:-0}
+      QXB_TASK_MAX_INPUT_BYTES: ${QXB_TASK_MAX_INPUT_BYTES:-128000}
+      QXB_CHAT_MAX_OUTPUT_TOKENS: ${QXB_CHAT_MAX_OUTPUT_TOKENS:-0}
+      QXB_MODEL_MASTER_KEY_FILE: /run/qxb-secrets/model-master.key
+      QXB_DECISION_EVIDENCE_ENABLED: ${QXB_DECISION_EVIDENCE_ENABLED:-0}
+      QXB_EVIDENCE_DAILY_RUN_LIMIT: ${QXB_EVIDENCE_DAILY_RUN_LIMIT:-0}
+      QXB_EVIDENCE_WEB_HOSTS: ${QXB_EVIDENCE_WEB_HOSTS:-}
+      # 自动情报独立关闭；只在本人确认公开关键词且任务租户获准后可运行。
+      QXB_INTELLIGENCE_AUTO_ENABLED: ${QXB_INTELLIGENCE_AUTO_ENABLED:-0}
+      QXB_INTELLIGENCE_AUTO_DAILY_SCANS: ${QXB_INTELLIGENCE_AUTO_DAILY_SCANS:-0}
+      QXB_MINERU_UPLOAD_HOSTS: ${QXB_MINERU_UPLOAD_HOSTS:-}
+      QXB_MINERU_RESULT_HOSTS: ${QXB_MINERU_RESULT_HOSTS:-}
+      QXB_EVIDENCE_PROVIDERS: ${QXB_EVIDENCE_PROVIDERS:-}
+      QXB_BOCHA_KEY_FILE: /run/qxb-secrets/bocha.key
+      QXB_MINERU_KEY_FILE: /run/qxb-secrets/mineru.key
+      # 独立外部 OCR 仅在逐文件授权后发出单页图片；与 MinerU 和本地 OCR 无关。
+      QXB_OCR_ENABLED: ${QXB_OCR_ENABLED:-0}
+      QXB_OCR_TENANTS: ${QXB_OCR_TENANTS:-}
+      QXB_OCR_HOSTS: ${QXB_OCR_HOSTS:-}
+      QXB_OCR_KEY_FILE: /run/qxb-secrets/ocr.key
+    volumes:
+      - file_data:/data/files
+      - ./config:/app/config:ro
+      - ./secrets:/run/qxb-secrets:ro
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  worker:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+    environment: *runtime
+    command: ["celery", "-A", "app.jobs", "worker", "--loglevel=warning", "--concurrency=2"]
+    volumes:
+      - file_data:/data/files
+      - ./secrets:/run/qxb-secrets:ro
+    depends_on:
+      api:
+        condition: service_healthy
+  scheduler:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+    environment: *runtime
+    command: ["celery", "-A", "app.jobs", "beat", "--loglevel=warning", "--schedule=/tmp/qxb-beat"]
+    depends_on:
+      api:
+        condition: service_healthy
+  gateway:
+    image: nginx:stable-alpine
+    ports:
+      - "${QXB_BIND:-127.0.0.1}:${QXB_PORT:-18082}:8080"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      api:
+        condition: service_healthy
+volumes:
+  postgres_data:
+  file_data:

@@ -1,0 +1,88 @@
+<view class="review">
+  <block wx:if="{{detail === 'lessons'}}">
+    <view class="between">
+      <view class="small">我的成员编号　{{myMemberNumber}}</view>
+      <button wx:if="{{lessonAdmin}}" class="link" bindtap="openDepartments" disabled="{{busy || loading}}">部门授权</button>
+    </view>
+    <view class="chips">
+      <block wx:for="{{lessonScopes}}" wx:key="value">
+        <button wx:if="{{lessonAdmin || item.value !== 'audit'}}" class="chip {{lessonScope === item.value ? 'on' : ''}}" data-scope="{{item.value}}" bindtap="lessonFilter" disabled="{{busy || loading}}">{{item.label}}</button>
+      </block>
+    </view>
+    <form bindsubmit="searchLessons">
+      <view class="row code">
+        <input class="field" id="lessonQuery" name="q" maxlength="100" placeholder="输入关键词，留空查看全部" value="{{lessonQuery}}" disabled="{{busy || loading}}" adjust-position="{{false}}" bindfocus="keyboardChange" bindkeyboardheightchange="keyboardChange" bindblur="blur"/>
+        <button class="link" form-type="submit" disabled="{{busy || loading}}">搜索</button>
+      </view>
+    </form>
+    <view class="info line">{{lessonScope === 'library' ? '仅展示你有权复用的有效经验。登记用途不会复制到个人记忆。' : lessonScope === 'mine' ? '从已确认且有效的经营复盘手填共享版。相同复盘在同一范围只能有一条在审或已发布的经验。驳回或撤销后可重新申请。' : '查看本企业各部门的全部状态，仅可审核其他成员的待审申请。需要复用请从可用经验进入。'}}</view>
+    <block wx:if="{{view}}">
+      <view wx:if="{{!view.rows.length}}" class="empty">本页没有匹配的经验</view>
+      <button wx:for="{{view.rows}}" wx:key="id" class="card row" data-index="{{index}}" bindtap="openLesson" disabled="{{loading}}">
+        <view class="grow">{{item.title}}
+          <view class="small">{{item.label}} · {{item.department || '全企业'}}{{item.is_owner ? ' · 我提交的' : ''}}</view>
+          <view class="small">有效至 {{item.valid_until}} · 复用 {{item.reuse_count}} 次{{item.reused ? ' · 已登记' : ''}}</view>
+        </view>
+        <image src="/assets/right.svg"/>
+      </button>
+    </block>
+  </block>
+  <block wx:elif="{{shareEditing && view}}">
+    <form bindsubmit="submitSharing">
+      <view class="info">仅提交以下手填内容。请先移除个人信息和敏感数据。另一位管理员审核通过后，授权范围内成员可查看并登记复用。有效至 {{view.review.valid_until}}（含当天）。</view>
+      <view class="label">共享标题</view>
+      <input class="field" name="title" id="shareTitle" maxlength="100" placeholder="概括可复用的做法" disabled="{{busy || enterpriseRetry}}" adjust-position="{{false}}" bindfocus="keyboardChange" bindkeyboardheightchange="keyboardChange" bindblur="blur"/>
+      <block wx:for="{{memoryFields}}" wx:key="key">
+        <view class="label">脱敏版 · {{item.label}}</view>
+        <textarea class="field" name="{{item.key}}" id="share-{{item.key}}" maxlength="1000" placeholder="{{item.hint}}" disabled="{{busy || enterpriseRetry}}" adjust-position="{{false}}" bindfocus="keyboardChange" bindkeyboardheightchange="keyboardChange" bindblur="blur"/>
+      </block>
+      <view class="label">共享部门（留空为全企业）</view>
+      <input class="field" name="department" id="shareDept" maxlength="40" placeholder="准确填写已有部门名称" disabled="{{busy || enterpriseRetry}}" adjust-position="{{false}}" bindfocus="keyboardChange" bindkeyboardheightchange="keyboardChange" bindblur="blur"/>
+      <view class="small">同一复盘、同一范围已有在审或已发布经验时，请先核对“我的申请”。</view>
+      <button wx:if="{{!enterpriseRetry}}" class="primary wide" form-type="submit" disabled="{{busy}}">提交共享审核</button>
+      <button wx:if="{{!enterpriseRetry}}" class="link wide" bindtap="toggleSharing" disabled="{{busy}}">放弃填写</button>
+    </form>
+  </block>
+  <block wx:elif="{{detail === 'lesson' && view}}">
+    <view class="heading">{{view.title}}</view>
+    <view class="between">
+      <text>{{view.label}} · V{{view.version}}{{view.is_owner ? ' · 我提交的' : ''}}</text>
+      <text class="small">复用 {{view.reuse_count}} 次{{view.reused ? ' · 我已登记' : ''}}</text>
+    </view>
+    <view class="small">范围：{{view.department || '全企业'}} · 有效至 {{view.valid_until}}（含当天）</view>
+    <view class="card list">
+      <block wx:for="{{memoryFields}}" wx:key="key">
+        <view class="label">{{item.label}}</view>
+        <text class="reading" selectable="{{true}}">{{view[item.key]}}</text>
+      </block>
+      <block wx:if="{{view.note}}">
+        <view class="small line">处理说明</view>
+        <text class="reading">{{view.note}}</text>
+      </block>
+    </view>
+    <view class="chips">
+      <button wx:for="{{view.actions}}" wx:key="value" class="chip {{lessonOperation === item.value ? 'on' : ''}}" data-operation="{{item.value}}" bindtap="chooseLessonOperation" disabled="{{busy || enterpriseRetry}}">{{item.label}}</button>
+    </view>
+    <form wx:if="{{lessonOperation}}" bindsubmit="processLesson">
+      <view class="label">{{lessonOperation === 'reuse' ? '复用用途（仅登记一次，不写入记忆）' : '处理理由'}}</view>
+      <textarea class="field" name="note" maxlength="500" id="lessonNote" placeholder="必填，最多 500 字" disabled="{{busy || enterpriseRetry}}" adjust-position="{{false}}" bindfocus="keyboardChange" bindkeyboardheightchange="keyboardChange" bindblur="blur"/>
+      <button wx:if="{{!enterpriseRetry}}" class="primary wide" form-type="submit" disabled="{{busy}}">{{lessonOperations[lessonOperation]}}</button>
+    </form>
+  </block>
+  <block wx:elif="{{detail === 'departments' && view}}">
+    <view class="info">按成员编号分配部门。名称精确匹配，清空后仅可复用全企业范围的经验。</view>
+    <view wx:if="{{!view.rows.length}}" class="empty">暂无可分配成员</view>
+    <block wx:for="{{view.rows}}" wx:key="label">
+      <button class="card row" data-index="{{index}}" bindtap="selectDepartment" disabled="{{busy}}">
+        <view class="grow">{{item.label}}<view class="small">{{item.department || '未分配'}} · V{{item.version}}</view></view>
+        <text class="link">调整</text>
+      </button>
+      <form wx:if="{{departmentIndex === index}}" id="departmentForm" bindsubmit="saveDepartment">
+        <view class="label">部门名称（留空即清空）</view>
+        <input class="field" name="department" id="departmentName" value="{{item.department}}" maxlength="40" placeholder="输入部门名称，最多 40 字" disabled="{{busy}}" adjust-position="{{false}}" bindfocus="keyboardChange" bindkeyboardheightchange="keyboardChange" bindblur="blur"/>
+        <button class="primary wide" form-type="submit" disabled="{{busy}}">保存分配</button>
+        <button class="link wide" bindtap="selectDepartment" data-index="-1" disabled="{{busy}}">取消</button>
+      </form>
+    </block>
+  </block>
+</view>

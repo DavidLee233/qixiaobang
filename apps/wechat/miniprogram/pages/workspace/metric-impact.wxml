@@ -1,0 +1,38 @@
+<view id="metricContext" class="label">情报影响（可选）</view>
+<view class="small">选择本人已完成的情报并填写判断。分析不会改变实绩或风险评级。</view>
+<button wx:if="{{!metricTasks && !metricTask}}" class="link wide" bindtap="browseMetricTasks" data-step="1" disabled="{{busy || enterpriseRetry}}">选择本人情报</button>
+<block wx:if="{{metricTasks}}">
+  <view wx:if="{{!metricTasks.rows.length}}" class="empty">本页暂无可用的成功情报</view>
+  <button wx:for="{{metricTasks.rows}}" wx:key="id" class="card row" data-index="{{index}}" bindtap="selectMetricTask" disabled="{{busy}}">
+    <view class="grow">{{item.title}}<view class="small">V{{item.version}} · {{item.date}}</view></view>
+    <text class="link">选择</text>
+  </button>
+  <view class="between">
+    <button class="link" data-step="-1" bindtap="browseMetricTasks" disabled="{{busy || metricTasks.page <= 1}}">上一页</button>
+    <text class="small">情报第 {{metricTasks.page}} 页</text>
+    <button class="link" data-step="1" bindtap="browseMetricTasks" disabled="{{busy || metricTasks.page >= metricTasks.pages}}">下一页</button>
+  </view>
+</block>
+<form wx:if="{{metricTask}}" bindsubmit="analyzeMetric">
+  <view class="card list">{{metricTask.title}} · V{{metricTask.version}}</view>
+  <view class="chips">
+    <button wx:for="{{metricImpacts}}" wx:key="value" class="chip {{metricImpact === item.value ? 'on' : ''}}" data-impact="{{item.value}}" bindtap="pickImpact" disabled="{{busy || enterpriseRetry}}">{{item.label}}</button>
+  </view>
+  <textarea class="field" id="metricReason" name="reason" maxlength="300" placeholder="说明情报可能如何影响本期指标，最多 300 字" value="{{metricReason}}" bindinput="reasonInput" disabled="{{busy || enterpriseRetry}}" adjust-position="{{false}}" bindfocus="keyboardChange" bindkeyboardheightchange="keyboardChange" bindblur="blur"/>
+  <button class="primary wide" form-type="submit" disabled="{{busy || enterpriseRetry}}">分析影响</button>
+  <view wx:if="{{metricAnalysis}}" class="card list" id="metricResult">
+    <view class="small">影响分析</view>
+    <text class="reading">{{metricAnalysis.analysis}}</text>
+    <view class="small line">行动建议</view>
+    <text class="reading">{{metricAnalysis.recommendation}}</text>
+  </view>
+</form>
+<button wx:if="{{metricTasks || metricTask}}" class="link wide" bindtap="clearMetricTask" disabled="{{busy || enterpriseRetry}}">取消关联情报</button>
+<view wx:if="{{view.linked}}" class="info">本版本已有本人发起的决策卡，请从下方查看。</view>
+<block wx:elif="{{!enterpriseRetry}}">
+  <view class="small">每人每个指标版本限一张草稿。不会自动审批或派发行动。</view>
+  <button class="primary wide" bindtap="draftFromMetric" disabled="{{busy || !!metricTasks || (!!metricTask && !metricAnalysis)}}">{{metricTask ? '结合分析生成决策草稿' : '生成决策草稿'}}</button>
+</block>
+<!-- 关联卡片和版本记录可能很长，分析或生成失败时就近显示提示和重试入口。 -->
+<view wx:if="{{enterpriseError}}" class="info alert">{{enterpriseError}}</view>
+<button wx:if="{{enterpriseRetry}}" class="primary wide" bindtap="retryEnterprise" disabled="{{busy}}">按原内容重试</button>

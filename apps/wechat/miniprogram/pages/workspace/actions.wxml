@@ -1,0 +1,155 @@
+<block wx:if="{{detail === 'actions'}}">
+  <view wx:if="{{myMemberNumber}}" class="card">
+    <view class="between">
+      <text>我的成员编号</text>
+      <text class="title" selectable="{{true}}">{{myMemberNumber}}</text>
+    </view>
+    <view class="small">把编号告诉批准人，方便派发时选择你。</view>
+  </view>
+  <view wx:if="{{actionOrigin.itemId}}" class="info">仅显示此事项各版本中我负责或派发的行动</view>
+  <view class="small">截止日期（北京时间）</view>
+  <view class="chips">
+    <button wx:for="{{deadlineFilters}}" wx:key="value" class="chip {{actionDeadline === item.value ? 'on' : ''}}" data-deadline="{{item.value}}" bindtap="filterDeadline" disabled="{{loading || busy}}">{{item.label}}</button>
+  </view>
+  <view wx:if="{{actionDeadline === 'attention'}}" class="info">未结束且最晚明天到期，含已逾期行动，按到期日从早到晚排列。</view>
+  <view class="small">行动状态</view>
+  <view class="chips">
+    <button wx:for="{{actionFilters}}" wx:key="value" class="chip {{actionStatus === item.value ? 'on' : ''}}" data-status="{{item.value}}" bindtap="filterActions" disabled="{{loading || busy}}">{{item.label}}</button>
+  </view>
+  <block wx:if="{{view}}">
+    <view wx:if="{{!view.rows.length}}" class="empty">本页暂无符合条件的行动</view>
+    <button wx:for="{{view.rows}}" wx:key="id" class="card row" data-index="{{index}}" bindtap="openAction">
+      <view class="grow">
+        <view class="row">
+          <view class="grow">{{item.title}}</view>
+          <text class="pill {{item.status === 'completed' ? 'state3' : item.status === 'pending_review' ? 'state2' : ''}}">{{item.label}}</text>
+        </view>
+        <view class="small">{{item.role}} · 负责人 {{item.assignee_label}}</view>
+        <view wx:if="{{item.assignee_active === false}}" class="small danger">负责人已不在职</view>
+        <view class="between small">
+          <text class="{{item.overdue ? 'danger' : ''}}">{{item.overdue ? item.overdueLabel : '截止'}} {{item.due_date}}</text>
+          <text>进度 {{item.progress}}%</text>
+        </view>
+        <progress percent="{{item.progress}}" activeColor="#88642e" backgroundColor="#f4eee3" stroke-width="4"/>
+      </view>
+      <image src="/assets/right.svg"/>
+    </button>
+  </block>
+</block>
+<block wx:elif="{{view}}">
+  <block wx:if="{{detail === 'dispatch'}}">
+    <view class="info">派发依据为已批准的事项 V{{view.matter_version}}。负责人可见行动标题、验收标准和操作记录。请勿填入不宜共享的内容。</view>
+    <view class="small">事项编号　{{view.matterNumber}}</view>
+    <view wx:if="{{!view.items.length}}" class="empty">暂无可选负责人，请返回核对事项授权。</view>
+  </block>
+  <block wx:else>
+    <view class="heading">{{view.title}}</view>
+    <view class="card">
+      <view class="between">
+        <text>{{view.label}} · {{view.progress}}%</text>
+        <text wx:if="{{view.overdue}}" class="pill alert">{{view.overdueLabel}}</text>
+        <text class="small">{{view.role}}</text>
+      </view>
+      <progress percent="{{view.progress}}" activeColor="#88642e" backgroundColor="#f4eee3" stroke-width="5"/>
+      <view class="line">负责人　{{view.assignee_label}}</view>
+      <view wx:if="{{view.assignee_active === false}}" class="small danger">负责人已不在职{{view.is_dispatcher && view.operations.length ? '，可转派给其他在职成员' : ''}}。</view>
+      <view>截止日　{{view.due_date}}（北京时间）</view>
+      <view class="small">派发人　{{view.dispatcherNumber}}</view>
+      <view class="small">依据事项　{{view.matterNumber}} · V{{view.matter_version}}</view>
+      <view class="small">行动 V{{view.version}} · {{view.updated_at}}</view>
+      <view class="line">验收标准</view>
+      <text class="reading" selectable="{{true}}">{{view.criteria}}</text>
+      <block wx:if="{{view.evidence}}">
+        <view class="line">最近提交的完成凭证</view>
+        <text class="reading" selectable="{{true}}">{{view.evidence}}</text>
+      </block>
+    </view>
+    <button wx:if="{{view.status === 'completed' && view.is_dispatcher}}" class="card row chosen" bindtap="openReview" disabled="{{busy || loading}}">
+      <view class="grow">经营复盘<view class="small">对照批准目标和实际结果，决定是否保留经验</view></view>
+      <image src="/assets/right.svg"/>
+    </button>
+    <view wx:if="{{view.operations.length}}" class="chips">
+      <button wx:for="{{view.operations}}" wx:key="operation" class="chip {{operation === item.operation ? 'on' : ''}} {{item.operation === 'cancel' ? 'danger' : ''}}" data-operation="{{item.operation}}" bindtap="chooseOperation" disabled="{{busy || actionRetry}}">{{item.label}}</button>
+    </view>
+    <view wx:elif="{{view.status === 'pending_review'}}" class="info">凭证已提交，等待派发人验收。</view>
+  </block>
+  <form wx:if="{{(detail === 'dispatch' && view.items.length) || operation}}" bindsubmit="submitAction">
+    <block wx:if="{{detail === 'dispatch'}}">
+      <view class="label">行动标题</view>
+      <input class="field" name="title" id="actionTitle" maxlength="100" placeholder="具体要完成什么，最多 100 个字" disabled="{{busy || actionRetry}}" adjust-position="{{false}}" bindfocus="keyboardChange" bindkeyboardheightchange="keyboardChange" bindblur="blur"/>
+      <view class="label">负责人</view>
+      <picker range="{{view.items}}" range-key="label" value="{{memberIndex >= 0 ? memberIndex : 0}}" bindchange="chooseMember" disabled="{{busy || actionRetry}}">
+        <view class="field between">{{memberIndex >= 0 ? view.items[memberIndex].label : '请选择负责人'}}<image src="/assets/right.svg"/></view>
+      </picker>
+    </block>
+    <block wx:if="{{operation === 'reassign'}}">
+      <view class="info">转派保留当前进度。新负责人可见历史文字，不继承他人的附件权限。{{view.status === 'pending_review' ? '本次转派将退回进行中，须重新提交验收。' : ''}}</view>
+      <view class="label">新负责人</view>
+      <picker wx:if="{{candidates.length}}" range="{{candidates}}" range-key="label" value="{{memberIndex >= 0 ? memberIndex : 0}}" bindchange="chooseMember" disabled="{{busy || actionRetry}}">
+        <view class="field between">{{memberIndex >= 0 ? candidates[memberIndex].label : '请选择其他在职成员'}}<image src="/assets/right.svg"/></view>
+      </picker>
+      <button wx:elif="{{!busy}}" class="link" data-operation="reassign" bindtap="chooseOperation">重新读取成员</button>
+    </block>
+    <block wx:if="{{detail === 'dispatch' || operation === 'extend'}}">
+      <view class="label">{{operation === 'extend' ? '新截止日' : '截止日'}}（北京时间）</view>
+      <picker mode="date" start="{{view.minDate}}" end="9999-12-31" value="{{dueDate || view.minDate}}" bindchange="chooseDueDate" disabled="{{busy || actionRetry}}">
+        <view class="field between">{{dueDate || '请选择日期'}}<image src="/assets/right.svg"/></view>
+      </picker>
+      <view class="small">最早可选 {{view.minDate}}</view>
+    </block>
+    <block wx:if="{{operation === 'progress'}}">
+      <view class="label">进度（%）</view>
+      <input class="field" name="progress" type="number" id="actionProgress" placeholder="1 至 99 的整数，不能低于当前进度" disabled="{{busy || actionRetry}}" adjust-position="{{false}}" bindfocus="keyboardChange" bindkeyboardheightchange="keyboardChange" bindblur="blur"/>
+    </block>
+    <block wx:if="{{operation === 'submit'}}">
+      <view class="label">完成凭证</view>
+      <textarea class="field" id="actionEvidence" name="evidence" maxlength="2000" placeholder="填写实际成果、数据或核验方式，最多 2000 个字" disabled="{{busy || actionRetry}}" adjust-position="{{false}}" bindfocus="keyboardChange" bindkeyboardheightchange="keyboardChange" bindblur="blur"/>
+      <view class="small">提交后保留当前进度，验收通过后更新为 100%。</view>
+      <view class="label">凭证附件（可选一份）</view>
+      <view class="info">请选择本人已就绪的文档，最大 10 MiB。图片需按文档上传。附件对派发人可见，原文件删除后无法下载。文字凭证仍须填写。</view>
+      <view wx:if="{{selectedFile}}" class="card chosen">
+        <view>{{selectedFile.name}}</view>
+        <view class="small">{{selectedFile.size_bytes}} 字节 · {{selectedFile.date}}</view>
+        <button class="link danger" data-index="-1" bindtap="chooseEvidence" disabled="{{busy || actionRetry}}">移除附件</button>
+      </view>
+      <button wx:if="{{!filePage}}" class="link" data-step="1" bindtap="browseEvidence" disabled="{{busy || actionRetry}}">{{selectedFile ? '更换文档' : '从我的文件选择'}}</button>
+      <block wx:else>
+        <view wx:if="{{!fileRows.length}}" class="small">本页没有符合要求的文档。</view>
+        <button wx:for="{{fileRows}}" wx:key="index" class="card row" bindtap="chooseEvidence" data-index="{{index}}" disabled="{{busy || actionRetry}}">
+          <view class="grow">{{item.name}}<view class="small">{{item.size_bytes}} 字节 · {{item.date}}</view></view>
+          <text class="link">选择</text>
+        </button>
+        <view class="between">
+          <button class="link" data-step="-1" bindtap="browseEvidence" disabled="{{filePage <= 1 || busy || actionRetry}}">上一页</button>
+          <text class="small">文件第 {{filePage}} 页</text>
+          <button class="link" data-step="1" bindtap="browseEvidence" disabled="{{!fileMore || busy || actionRetry}}">下一页</button>
+        </view>
+      </block>
+    </block>
+    <view wx:if="{{selectionError}}" class="info alert">{{selectionError}}</view>
+    <view class="label">{{detail === 'dispatch' ? '验收标准' : operationLabel + '说明'}}</view>
+    <textarea class="field" id="actionNote" name="{{detail === 'dispatch' ? 'criteria' : 'note'}}" maxlength="2000" placeholder="{{detail === 'dispatch' ? '明确验收指标和检查方式，最多 2000 个字' : '必填，说明进展、依据或原因，最多 2000 个字'}}" disabled="{{busy || actionRetry}}" adjust-position="{{false}}" bindfocus="keyboardChange" bindkeyboardheightchange="keyboardChange" bindblur="blur"/>
+    <view wx:if="{{actionError}}" class="info alert">{{actionError}}</view>
+    <button wx:if="{{actionRetry}}" class="primary wide list" bindtap="retryAction" disabled="{{busy}}">按原内容重试</button>
+    <button wx:else class="primary wide list" form-type="submit" disabled="{{busy || loading || (operation === 'reassign' && memberIndex < 0)}}">{{busy ? '处理中…' : detail === 'dispatch' ? '派发行动' : operationLabel}}</button>
+  </form>
+  <block wx:if="{{detail === 'actionDetail'}}">
+    <view class="label">行动记录</view>
+    <view wx:for="{{view.history}}" wx:key="version" class="card">
+      <view class="between"><text>{{item.label}} · V{{item.version}}</text><text class="small">{{item.statusLabel}} · {{item.progress}}%</text></view>
+      <view class="small">{{item.at}} · 截止 {{item.due_date}}</view>
+      <view class="small">操作人　{{item.actorNumber}}</view>
+      <view wx:if="{{item.transfer}}" class="small">负责人　{{item.transfer}}</view>
+      <text class="reading" selectable="{{true}}">{{item.note}}</text>
+      <block wx:if="{{item.evidence}}">
+        <view class="small line">本次完成凭证</view>
+        <text class="reading" selectable="{{true}}">{{item.evidence}}</text>
+        <block wx:if="{{item.attachment}}">
+          <view class="line">{{item.attachment.name}} · {{item.attachment.size_bytes}} 字节</view>
+          <text class="small" selectable="{{true}}">SHA-256：{{item.attachment.sha256}}</text>
+          <button class="link wide" data-version="{{item.version}}" bindtap="downloadEvidence" disabled="{{busy || actionRetry}}">下载并查看凭证附件</button>
+        </block>
+      </block>
+    </view>
+  </block>
+</block>
