@@ -1,0 +1,47 @@
+<block wx:if="{{view}}">
+  <button class="card row wide menu" bindtap="openWatchSettings" disabled="{{busy || loading || watchConfirming || watchEditor}}"><view class="grow">情报与记忆授权<view class="small">情报{{view.watching ? '已开启' : '已关闭'}} · 自动提取{{view.extracting ? '已开启' : '已关闭'}}</view></view><image src="/assets/right.svg"/></button>
+  <view class="between">
+    <button class="link" bindtap="openScan" disabled="{{busy || loading || watchConfirming || watchEditor}}">手动扫描与历史</button>
+    <button class="link" bindtap="openSchedule" disabled="{{busy || loading || watchConfirming || watchEditor}}">定时扫描与关联</button>
+  </view>
+  <view class="small">保存关注方向不会直接发起扫描。刷新、翻页或离开前请先保存修改。</view>
+  <form wx:if="{{watchEditor}}" bindsubmit="saveWatch">
+    <view class="label">{{watchEditor.id ? '编辑关注方向 · V' + watchEditor.version : '新增关注方向'}}</view>
+    <textarea id="watch-text" name="text" class="field" value="{{watchEditor.text}}" maxlength="500" placeholder="例如：原材料价格变化" disabled="{{busy}}" adjust-position="{{false}}" bindfocus="keyboardChange" bindkeyboardheightchange="keyboardChange" bindblur="blur"/>
+    <view class="between">
+      <button class="link" bindtap="cancelWatch" disabled="{{busy || watchConfirming}}">取消</button>
+      <button class="primary" form-type="submit" disabled="{{busy || watchConfirming}}">保存关注方向</button>
+    </view>
+  </form>
+  <block wx:else>
+    <view class="between">
+      <text class="label">已启用 {{view.enabled}} / {{view.total}}</text>
+      <button class="primary" bindtap="editWatch" disabled="{{busy || watchConfirming}}">新增关注</button>
+    </view>
+    <block wx:if="{{view.extracting}}">
+      <view class="label">待我确认 · {{view.pending}}</view>
+      <view wx:if="{{!view.pending}}" class="small">暂无待确认候选</view>
+      <view wx:elif="{{!view.choices.length}}" class="small">暂无可核对来源的候选，请稍后刷新。</view>
+      <view wx:elif="{{view.pending > view.choices.length}}" class="small">当前显示最近可核对的 {{view.choices.length}} 条</view>
+      <view wx:for="{{view.choices}}" wx:key="id" class="card list">
+        <view class="reading">{{item.text}}</view>
+        <view class="small">来源会话：{{item.source}}</view>
+        <view class="between">
+          <button class="link" data-id="{{item.id}}" data-action="dismiss" bindtap="actWatch" disabled="{{busy || watchConfirming}}">忽略</button>
+          <button class="primary" data-id="{{item.id}}" data-action="accept" bindtap="actWatch" disabled="{{busy || watchConfirming}}">同意关注</button>
+        </view>
+      </view>
+    </block>
+    <view class="label">我的关注方向</view>
+    <view wx:if="{{!view.rows.length}}" class="empty">本页暂无关注方向</view>
+    <view wx:for="{{view.rows}}" wx:key="id" class="card list">
+      <view class="reading">{{item.text}}</view>
+      <view class="small">{{item.active ? '已启用' : '已停用'}} · V{{item.version}}</view>
+      <view class="between">
+        <button class="link" data-id="{{item.id}}" bindtap="editWatch" disabled="{{busy || watchConfirming}}">编辑</button>
+        <button class="link" data-id="{{item.id}}" data-action="toggle" bindtap="actWatch" disabled="{{busy || watchConfirming}}">{{item.active ? '停用' : '启用'}}</button>
+        <button class="link danger" data-id="{{item.id}}" data-action="delete" bindtap="actWatch" disabled="{{busy || watchConfirming}}">删除</button>
+      </view>
+    </view>
+  </block>
+</block>

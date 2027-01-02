@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 // 项目当前沿用官方 Flutter Material 兼容入口。
 // ignore: deprecated_member_use
@@ -72,7 +73,9 @@ class _MeetingAudioPageState extends State<MeetingAudioPage>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.inactive) unawaited(model.suspend());
+    if (state == AppLifecycleState.inactive) {
+      unawaited(model.suspend(background: kIsWeb));
+    }
     if ([
       AppLifecycleState.paused,
       AppLifecycleState.hidden,
@@ -92,6 +95,10 @@ class _MeetingAudioPageState extends State<MeetingAudioPage>
   }
 
   Future<bool> leave() async {
+    if (kIsWeb && model.awaitingMicrophone) {
+      await model.suspend(background: true);
+      return true;
+    }
     if (model.persistentDraft && model.active) {
       if (!model.recording && model.clip == null && !model.busy) return true;
       final choice = await showDialog<String>(
@@ -170,6 +177,11 @@ class _MeetingAudioPageState extends State<MeetingAudioPage>
                     : widget.shortVoice
                         ? '主动授权后录制前台麦克风，短语音最多 60 秒。可先试听；上传后还需单独确认转写，不会自动发送问题。'
                         : '请先告知参会人员并取得同意，再开始录音。只录制本机前台麦克风，单段最长 5 分钟；较长会议请分段录制。'),
+                if (kIsWeb && !model.remote)
+                  Text(widget.shortVoice
+                      ? '拒绝授权或无法录音时，可返回手动填写。'
+                      : webMeetingFallback),
+                if (!playbackSupported) const Text('浏览器不支持 WAV 试听。'),
                 const SizedBox(height: 20),
                 if (!model.remote && model.persistentDraft) ...[
                   if (model.draftMessage != null) Text(model.draftMessage!),
@@ -246,7 +258,9 @@ class _MeetingAudioPageState extends State<MeetingAudioPage>
                   const Padding(
                       padding: EdgeInsets.symmetric(vertical: 12),
                       child: Text('录音已因系统中断或离开前台而停止。请试听检查，确认后再上传；不会自动续录。')),
-                if (!model.remote && model.clip == null)
+                if (!model.remote &&
+                    model.clip == null &&
+                    (microphoneSupported || model.recording))
                   FilledButton.icon(
                       onPressed: model.busy ||
                               !model.active ||
@@ -272,44 +286,49 @@ class _MeetingAudioPageState extends State<MeetingAudioPage>
                   const Text('暂停期间不录入声音，也不计入录音时长；仅本页前台支持继续。离开前台会结束录音，不会自动恢复。'),
                 if (!model.recording &&
                     (model.remote || model.clip != null)) ...[
-                  Slider(
-                      value: (scrubbingPosition ?? model.positionMs.toDouble())
-                          .clamp(0, model.durationMs.toDouble()),
-                      min: 0,
-                      max: model.durationMs > 0
-                          ? model.durationMs.toDouble()
-                          : 1,
-                      onChanged: !model.canSeek
-                          ? null
-                          : (value) =>
-                              setState(() => scrubbingPosition = value),
-                      onChangeEnd: !model.canSeek
-                          ? null
-                          : (value) async {
-                              await model.seek(value.round());
-                              if (mounted) {
-                                setState(() => scrubbingPosition = null);
-                              }
-                            }),
-                  FilledButton.icon(
-                      onPressed: model.busy || !model.active
-                          ? null
-                          : model.playing
-                              ? model.pause
-                              : model.play,
-                      icon:
-                          Icon(model.playing ? Icons.pause : Icons.play_arrow),
-                      label: Text(model.playing
-                          ? '暂停回听'
-                          : model.remote
-                              ? '加载并回听原音'
-                              : '本地试听')),
+                  if (playbackSupported)
+                    Slider(
+                        value:
+                            (scrubbingPosition ?? model.positionMs.toDouble())
+                                .clamp(0, model.durationMs.toDouble()),
+                        min: 0,
+                        max: model.durationMs > 0
+                            ? model.durationMs.toDouble()
+                            : 1,
+                        onChanged: !model.canSeek
+                            ? null
+                            : (value) =>
+                                setState(() => scrubbingPosition = value),
+                        onChangeEnd: !model.canSeek
+                            ? null
+                            : (value) async {
+                                await model.seek(value.round());
+                                if (mounted) {
+                                  setState(() => scrubbingPosition = null);
+                                }
+                              }),
+                  if (playbackSupported)
+                    FilledButton.icon(
+                        onPressed: model.busy || !model.active
+                            ? null
+                            : model.playing
+                                ? model.pause
+                                : model.play,
+                        icon: Icon(
+                            model.playing ? Icons.pause : Icons.play_arrow),
+                        label: Text(model.playing
+                            ? '暂停回听'
+                            : model.remote
+                                ? '加载并回听原音'
+                                : '本地试听')),
                   if (!model.remote) ...[
                     CheckboxListTile(
                         value: model.uploadConfirmed,
-                        title: const Text('确认上传这段录音作为会议来源'),
-                        subtitle:
-                            const Text('上传消耗文件容量；不会立即生成纪要。返回创建页面后需另行确认处理。'),
+                        title: Text(
+                            widget.shortVoice ? '确认上传这段短语音' : '确认上传这段录音作为会议来源'),
+                        subtitle: Text(widget.shortVoice
+                            ? '上传消耗文件容量；转写需要另行确认。'
+                            : '上传消耗文件容量；不会立即生成纪要。返回创建页面后需另行确认处理。'),
                         onChanged: model.busy
                             ? null
                             : (value) => setState(

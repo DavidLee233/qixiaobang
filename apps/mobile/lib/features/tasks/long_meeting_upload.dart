@@ -47,7 +47,7 @@ class LongMeetingUpload {
     _session = session;
     _starting = true;
     _attempt = 0;
-    message = '正在申请后台上传…';
+    message = lease is ForegroundUploadLease ? '正在准备前台上传…' : '正在申请后台上传…';
     changed();
     var allowed = false;
     try {

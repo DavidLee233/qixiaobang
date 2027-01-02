@@ -43,7 +43,8 @@ class MeetingLifecycleRepository {
               maxRedirects: 0));
       if (!active) throw ApiFailure('会话已变化，请返回会议列表重新打开。');
       final envelope = response.data;
-      if (response.statusCode != 200 ||
+      if (response.isRedirect ||
+          response.statusCode != 200 ||
           envelope is! Map ||
           envelope['data'] is! Map) {
         throw const FormatException('Invalid meeting response');

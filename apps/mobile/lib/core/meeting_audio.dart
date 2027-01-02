@@ -1,6 +1,14 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'long_meeting_audio.dart';
+import 'browser_audio_stub.dart'
+    if (dart.library.js_interop) 'browser_audio.dart' as browser;
+
+bool get audioDraftsSupported => !kIsWeb || browser.canStore;
+bool get microphoneSupported => !kIsWeb || browser.canRecord;
+bool get playbackSupported => !kIsWeb || browser.canPlay;
+const webMeetingFallback =
+    '可在「我的 → 文件与上传管理」选择「会议音频」上传 PCM WAV（每段最多 10 MiB），再在创建会议时选择来源。';
 
 /// 音频端口仅接受内存中的 PCM WAV，不接受路径、URL 或登录凭据。
 /// 设备实现不负责上传、转写或计费；麦克风授权只由主动 startRecording 触发。
@@ -151,9 +159,9 @@ class NativeMeetingAudio
   static NativeMeetingAudio? _owner;
   Future<void>? _clearing;
   int _generation = 0;
-  bool get supported =>
-      !kIsWeb &&
-      [TargetPlatform.android, TargetPlatform.iOS]
+  bool get supported => kIsWeb
+      ? browser.canStore || browser.canPlay
+      : [TargetPlatform.android, TargetPlatform.iOS]
           .contains(defaultTargetPlatform);
 
   Future<dynamic> _call(String method,
@@ -175,10 +183,13 @@ class NativeMeetingAudio
     }
     final generation = _generation;
     try {
-      final value = await channel.invokeMethod<dynamic>(method, arguments);
+      final value = kIsWeb
+          ? await browser.invoke(method, arguments)
+          : await channel.invokeMethod<dynamic>(method, arguments);
       // 清理使本页在途暂停/继续与状态回执失效。旧 pause/resume/status 不能在新页面取得
       // 设备后发布成功，也不能借继续录音重新取得租约；原生另行撤销采集代次。
-      if ((method.contains('LongMeeting') ||
+      if (((kIsWeb && method != 'clear') ||
+              method.contains('LongMeeting') ||
               method == 'longMeetingStatus' ||
               method == 'bindRecordingDraft' ||
               method == 'restoreRecordingDraft' ||
@@ -199,7 +210,9 @@ class NativeMeetingAudio
         'audio_import_timeout' => '录音转换超时，请拆分文件后重试。',
         'audio_import_invalid' => '录音文件损坏、截断或含不支持的音轨，请重新选择。',
         'background_unavailable' => '后台录音未获系统允许，请开启企小帮通知权限，或关闭本次后台录音后重试。',
-        'permission_denied' => '麦克风权限未开启，请在系统设置中允许后再试。',
+        'permission_denied' => kIsWeb
+            ? '麦克风权限未开启，可在浏览器网站设置中允许，或返回手填、上传会议 WAV。'
+            : '麦克风权限未开启，请在系统设置中允许后再试。',
         'busy' => '音频正在处理，请稍候。',
         'invalid_audio' => '音频格式不支持或文件不完整。',
         'unsupported' => '当前回听支持 16bit PCM WAV、单/双声道、8–192kHz，请使用受支持音频。',
@@ -389,8 +402,11 @@ class NativeMeetingAudio
   }
 
   @override
-  Future<int> loadPlayback(WavClip clip) async => _number(
-      _map(await _call('loadPlayback', {'bytes': clip.bytes}))['durationMs']);
+  Future<int> loadPlayback(WavClip clip) async =>
+      _number(_map(await _call('loadPlayback', {
+        'bytes': clip.bytes,
+        if (kIsWeb) 'durationMs': clip.durationMs
+      }))['durationMs']);
   @override
   Future<void> play() async {
     await _call('play');

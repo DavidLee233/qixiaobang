@@ -1,0 +1,10 @@
+<view wx:if="{{taskUsage}}" class="line">
+  <view class="label">原任务各阶段用量</view>
+  <view wx:if="{{!taskUsage.length}}" class="small">尚无预留或计量记录</view>
+  <view wx:for="{{taskUsage}}" wx:key="id" class="line">
+    <view>{{item.stage}} · {{item.state}}</view>
+    <view class="small">{{item.day}}（UTC）· {{item.measure}}</view>
+    <view class="small">预留 {{item.reserved}} 帮豆 · 结算帮豆 {{item.settled}}</view>
+  </view>
+  <view class="small">预留不等于扣费。用量未知时保留预留，等待平台核对，不会自动重发。</view>
+</view>

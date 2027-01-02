@@ -1,4 +1,6 @@
 <view class="card">
+  <view class="title">{{hostVersion}}</view>
+  <view class="small">{{updateHint}}</view>
   <view class="label">版本记录</view>
   <picker range="{{noteLabels}}" value="{{noteIndex}}" bindchange="changeNoteVersion" disabled="{{!noteLabels.length}}">
     <view class="field">{{noteLabels[noteIndex] || '暂无版本'}} ▾</view>

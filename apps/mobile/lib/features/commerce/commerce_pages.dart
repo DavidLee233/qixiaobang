@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 // SDK 3.50 的迁移提示不影响标准 Material 兼容入口；保持官方 Flutter API。
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
@@ -10,6 +11,7 @@ import '../../core/desktop.dart';
 import '../../core/desktop_save.dart';
 import '../../core/resource.dart';
 import '../../core/widgets.dart';
+import '../../core/web_download_button.dart';
 import 'commerce_repository.dart';
 
 import 'billing_model.dart';
@@ -574,52 +576,70 @@ class _FilesState extends State<FilesPage> {
                     ),
                     Wrap(
                       children: [
-                        TextButton(
-                          onPressed: row['state'] != 'ready'
-                              ? null
-                              : () async {
-                                  try {
-                                    final api = widget.repository.api;
-                                    final token = api.token;
-                                    final endpoint = api.dio.options.baseUrl;
-                                    bool active() =>
-                                        c.mounted &&
-                                        token != null &&
-                                        token == api.token &&
-                                        endpoint == api.dio.options.baseUrl;
-                                    final response = await widget
-                                        .repository.api.dio
-                                        .get<List<int>>(
-                                      '/files/${row['id']}/download',
-                                      options: Options(
-                                        responseType: ResponseType.bytes,
-                                        headers: {
-                                          'Authorization':
-                                              'Bearer ${widget.repository.api.token}',
-                                        },
-                                      ),
-                                    );
-                                    final content = Uint8List.fromList(
-                                      response.data!,
-                                    );
-                                    if (nativeDesktop) {
-                                      await saveDesktopCopy(
-                                          '${row['name']}', content,
-                                          active: active);
-                                      return;
+                        if (kIsWeb)
+                          if (widget.repository.readyDownload(row)
+                              case final file?)
+                            WebDownloadButton(file,
+                                key: ValueKey(
+                                    (m.data, file.path, file.size, file.name)),
+                                authorized: () =>
+                                    !m.loading &&
+                                    m.error == null &&
+                                    rows(m.data).any((item) =>
+                                        item['id'] == row['id'] &&
+                                        item['state'] == 'ready' &&
+                                        item['size_bytes'] == file.size &&
+                                        item['name'] == file.name))
+                          else
+                            const TextButton(
+                                onPressed: null, child: Text('授权下载'))
+                        else
+                          TextButton(
+                            onPressed: row['state'] != 'ready'
+                                ? null
+                                : () async {
+                                    try {
+                                      final api = widget.repository.api;
+                                      final token = api.token;
+                                      final endpoint = api.dio.options.baseUrl;
+                                      bool active() =>
+                                          c.mounted &&
+                                          token != null &&
+                                          token == api.token &&
+                                          endpoint == api.dio.options.baseUrl;
+                                      final response = await widget
+                                          .repository.api.dio
+                                          .get<List<int>>(
+                                        '/files/${row['id']}/download',
+                                        options: Options(
+                                          responseType: ResponseType.bytes,
+                                          headers: {
+                                            'Authorization':
+                                                'Bearer ${widget.repository.api.token}',
+                                          },
+                                        ),
+                                      );
+                                      final content = Uint8List.fromList(
+                                        response.data!,
+                                      );
+                                      if (nativeDesktop) {
+                                        await saveDesktopCopy(
+                                            '${row['name']}', content,
+                                            active: active);
+                                        return;
+                                      }
+                                      await FilePicker.platform.saveFile(
+                                        fileName: '${row['name']}',
+                                        bytes: content,
+                                      );
+                                    } catch (_) {
+                                      if (c.mounted) {
+                                        inform(c, '下载未完成，请检查网络和保存位置。');
+                                      }
                                     }
-                                    await FilePicker.platform.saveFile(
-                                      fileName: '${row['name']}',
-                                      bytes: content,
-                                    );
-                                  } catch (_) {
-                                    if (c.mounted) {
-                                      inform(c, '下载未完成，请检查网络和保存位置。');
-                                    }
-                                  }
-                                },
-                          child: const Text('授权下载'),
-                        ),
+                                  },
+                            child: const Text('授权下载'),
+                          ),
                         if (RegExp(r'\.(txt|md|docx|pdf)$',
                                     caseSensitive: false)
                                 .hasMatch('${row['name']}') ||

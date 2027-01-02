@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import 'core/api.dart';
+import 'core/web_coordination.dart';
 import 'core/resource.dart';
 import 'core/widgets.dart';
 import 'core/app_theme.dart';
@@ -28,15 +29,10 @@ void main() {
           await rootBundle.loadString('assets/fonts/$name-OFL.txt'));
     }
   });
-  final session = Session(
-    Api(
-      const String.fromEnvironment(
-        'API_BASE_URL',
-        defaultValue: '',
-      ),
-    ),
-    SecureVault(),
-  );
+  final session = kIsWeb
+      ? WebSession(Uri.base, SecureVault(), browserCoordination())
+      : Session(
+          Api(const String.fromEnvironment('API_BASE_URL')), SecureVault());
   session.addListener(() {
     if (session.identity == null) {
       navigatorKey.currentState?.popUntil((route) => route.isFirst);
@@ -105,7 +101,9 @@ class _QixiaobangAppState extends State<QixiaobangApp> {
                 : widget.session.identity == null
                     ? LoginPage(session: widget.session)
                     : Shell(
-                        key: ValueKey(widget.session.identity!['user_id']),
+                        key: widget.session is WebSession
+                            ? ObjectKey(widget.session.api)
+                            : ValueKey(widget.session.identity!['user_id']),
                         session: widget.session)),
       ));
 }
@@ -124,6 +122,10 @@ class _LoginState extends State<LoginPage> {
       TextEditingController(text: widget.session.api.dio.options.baseUrl);
   bool busy = false;
   Object? error;
+  bool get web => widget.session is WebSession;
+  bool get blocked =>
+      widget.session.storageUnavailable ||
+      (web && widget.session.api.dio.options.baseUrl.isEmpty);
   // 三种登录入口共用相同地址规则，明文连接仅用于本机和模拟器调试。
   String? endpointError(String? value) {
     final uri = Uri.tryParse(value?.trim() ?? '');
@@ -142,6 +144,7 @@ class _LoginState extends State<LoginPage> {
   }
 
   bool selectEndpoint() {
+    if (web) return !blocked;
     final issue = endpointError(endpoint.text);
     if (issue != null) {
       setState(() => error = ApiFailure(issue));
@@ -211,11 +214,18 @@ class _LoginState extends State<LoginPage> {
                             style: TextStyle(
                                 color: Theme.of(context).colorScheme.error)),
                       ),
-                    if (widget.session.storageUnavailable)
+                    if (web && blocked)
+                      Text(
+                          widget.session.storageUnavailable
+                              ? '浏览器安全存储或跨标签锁不可用，请检查设置后刷新页面。'
+                              : '请使用 HTTPS 或本机回环地址打开工作区。',
+                          textAlign: TextAlign.center)
+                    else if (widget.session.storageUnavailable)
                       const Text('系统安全存储不可用，请解锁后重新打开应用。',
                           textAlign: TextAlign.center),
                     const SizedBox(height: 32),
-                    if (const String.fromEnvironment('API_BASE_URL').isEmpty)
+                    if (!web &&
+                        const String.fromEnvironment('API_BASE_URL').isEmpty)
                       TextFormField(
                           controller: endpoint,
                           decoration: const InputDecoration(
@@ -253,7 +263,7 @@ class _LoginState extends State<LoginPage> {
                     const SizedBox(height: 20),
                     if (error != null) Text('$error'),
                     FilledButton(
-                      onPressed: busy || widget.session.storageUnavailable
+                      onPressed: busy || blocked
                           ? null
                           : () async {
                               if (!form.currentState!.validate() ||
@@ -280,25 +290,24 @@ class _LoginState extends State<LoginPage> {
                     ),
                     const SizedBox(height: 12),
                     OutlinedButton.icon(
-                        onPressed: busy || widget.session.storageUnavailable
-                            ? null
-                            : () => openContact('login'),
+                        onPressed:
+                            busy || blocked ? null : () => openContact('login'),
                         icon: const Icon(Icons.alternate_email),
                         label: const Text('手机号或邮箱登录')),
                     Wrap(alignment: WrapAlignment.center, children: [
                       TextButton(
-                          onPressed: busy || widget.session.storageUnavailable
+                          onPressed: busy || blocked
                               ? null
                               : () => openContact('register'),
                           child: const Text('注册账号')),
                       TextButton(
-                          onPressed: busy || widget.session.storageUnavailable
+                          onPressed: busy || blocked
                               ? null
                               : () => openContact('reset'),
                           child: const Text('忘记密码')),
                     ]),
                     TextButton(
-                        onPressed: busy || widget.session.storageUnavailable
+                        onPressed: busy || blocked
                             ? null
                             : () async {
                                 if (!selectEndpoint()) return;
@@ -369,7 +378,14 @@ class _ShellState extends State<Shell> {
           select: (v) => setState(() => index = v),
           content: IndexedStack(index: index, children: [
             for (final (i, page) in pages.indexed)
-              VisibleWorkspace(active: i == index, child: page),
+              // 会议和报告页的仓储冻结令牌。轮换后仅重建这两个入口，
+              // 保留当前导航位置及决策页未发送的输入。
+              VisibleWorkspace(
+                  active: i == index,
+                  child: widget.session is WebSession && page is TasksPage
+                      ? KeyedSubtree(
+                          key: ObjectKey(widget.session.identity), child: page)
+                      : page),
           ]),
         ),
       );

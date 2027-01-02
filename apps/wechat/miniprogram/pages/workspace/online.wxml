@@ -2,7 +2,9 @@
 <view wx:elif="{{covered}}" class="empty">正在确认当前登录…</view>
 <block wx:elif="{{!signedIn}}"><include src="auth.wxml"/></block>
 <block wx:else>
-  <button wx:if="{{tab === 3 && !detail}}" class="card row chosen" bindtap="openLessons" disabled="{{busy || loading}}">
+  <view wx:if="{{updateNotice && detail !== 'releaseNotes'}}" class="info">{{updateHint}}</view>
+  <view wx:if="{{!detail && foregroundHint}}" class="info">{{foregroundHint}}</view>
+  <button wx:if="{{tab === 3 && !detail && !memoryDraft}}" class="card row chosen" bindtap="openLessons" disabled="{{busy || loading}}">
     <view class="grow">企业经验库<view class="small">查看授权经验、登记复用和跟进共享申请</view></view>
     <image src="/assets/right.svg"/>
   </button>
@@ -15,7 +17,11 @@
     <image src="/assets/right.svg"/>
   </button>
   <button wx:if="{{tab === 0 && !detail}}" class="card row chosen" bindtap="openMatters" disabled="{{busy}}">
-    <view class="grow">经营事项<view class="small">查看决策卡、版本和待我处理的事项</view></view>
+    <view class="grow">经营事项<view class="small">新建决策卡、发起审批和处理待办</view></view>
+    <image src="/assets/right.svg"/>
+  </button>
+  <button wx:if="{{tab === 0 && !detail}}" class="card row" bindtap="openWatch" disabled="{{busy || loading}}">
+    <view class="grow">关注方向<view class="small">手动扫描、定时扫描与情报关联</view></view>
     <image src="/assets/right.svg"/>
   </button>
   <button wx:if="{{tab === 0 && !detail}}" class="card row" bindtap="openActions" disabled="{{busy}}">
@@ -24,9 +30,10 @@
   </button>
   <view class="between">
     <text class="title">{{detail ? '' : tab === 4 ? '我的账号' : listTitles[tab]}}</text>
-    <button class="link" disabled="{{loading || busy}}" bindtap="reload">{{loading ? '正在读取…' : '刷新'}}</button>
+    <button wx:if="{{(!authorDraft || authorRetry) && !companyDirty && !memoryDraft}}" class="link" disabled="{{loading || busy}}" bindtap="reload">{{loading ? '正在读取…' : '刷新'}}</button>
   </view>
   <view wx:if="{{problem}}" class="info alert">{{problem}}</view>
+  <block wx:if="{{!detail && (tab === 1 || tab === 2)}}"><include src="task-filter.wxml"/></block>
   <view wx:if="{{accountError}}" class="info alert">{{accountError}}</view>
   <block wx:if="{{detail === 'bind'}}">
     <block wx:if="{{addresses}}"><include src="auth.wxml"/></block>
@@ -38,6 +45,10 @@
       <button class="card row wide menu" bindtap="openReleaseNotes"><view class="grow">版本与更新<view class="small">查看版本记录</view></view><image src="/assets/right.svg"/></button>
     </block>
     <block wx:elif="{{detail === 'releaseNotes'}}"><include src="release-notes.wxml"/></block>
+    <block wx:elif="{{tab === 4 && detail === 'company'}}"><include src="company.wxml"/></block>
+    <block wx:elif="{{tab === 4 && detail === 'operator'}}"><include src="operator.wxml"/></block>
+    <block wx:elif="{{tab === 4 && detail === 'catalog'}}"><include src="capabilities.wxml"/></block>
+    <block wx:elif="{{detail === 'noticeDelivery'}}"><include src="notice-delivery.wxml"/></block>
     <block wx:elif="{{detail === 'devices'}}">
       <block wx:if="{{devices}}">
         <view class="info">已登录 {{devices.items.length}} 台 · 上限 {{devices.limit}} 台</view>
@@ -50,6 +61,15 @@
       </block>
       <button class="link wide" bindtap="logout" disabled="{{busy}}">退出本机</button>
     </block>
+    <block wx:elif="{{tab === 0 && detail === 'watch'}}"><include src="watch.wxml"/></block>
+    <block wx:elif="{{tab === 0 && (detail === 'scan' || detail === 'scanResult')}}"><include src="scan.wxml"/></block>
+    <block wx:elif="{{tab === 0 && detail === 'schedule'}}"><include src="schedule.wxml"/></block>
+    <block wx:elif="{{detail === 'knowledgeImport'}}"><include src="knowledge-import.wxml"/></block>
+    <block wx:elif="{{detail === 'knowledge'}}"><include src="knowledge-library.wxml"/></block>
+    <block wx:elif="{{detail === 'fileManager' || detail === 'shareManager' || detail === 'watchSettings'}}"><include src="operations.wxml"/></block>
+    <block wx:elif="{{detail === 'diagnostics' || detail === 'referrals' || detail === 'billing'}}"><include src="personal-services.wxml"/></block>
+    <block wx:elif="{{detail === 'reportBuilder'}}"><include src="report-builder.wxml"/></block>
+    <block wx:elif="{{detail === 'archive'}}"><include src="report-archive.wxml"/></block>
     <block wx:elif="{{detail === 'dashboard'}}">
       <block wx:if="{{view && lessonAdmin}}"><include src="dashboard.wxml"/></block>
     </block>
@@ -71,15 +91,36 @@
     <block wx:elif="{{detail === 'matters' || detail === 'matter' || detail === 'snapshot'}}">
       <block wx:if="{{view}}"><include src="matters.wxml"/></block>
     </block>
+    <block wx:elif="{{tab === 0 && (!detail || detail === 'item')}}">
+      <block wx:if="{{view}}">
+        <include src="task-tools.wxml"/>
+        <include src="chat.wxml"/>
+        <view wx:if="{{questionRefs.length && !sharePicking && !shareDraft && !taskDraft && !chatRetry && !chatEditing}}" class="card list">
+          <view class="small">已选 {{questionRefs.length}} 条提问 · 可跨页，含追加任务共限 12 条。进入事项会离开对话，未发送的草稿不会保留。</view>
+          <view class="between">
+            <button class="link" bindtap="resetQuestions" disabled="{{busy || loading || chatVoice}}">清空选择</button>
+            <button class="primary" bindtap="draftFromQuestions" disabled="{{busy || loading || chatVoice}}">转为经营事项</button>
+          </view>
+        </view>
+      </block>
+    </block>
+    <block wx:elif="{{tab === 3 && (!detail || detail === 'item' || detail === 'memoryCandidates')}}">
+      <include src="personal-memory.wxml"/>
+    </block>
     <block wx:elif="{{detail === 'item' || detail === 'intelligence'}}">
       <block wx:if="{{view}}">
         <view class="heading">{{view.item.title}}</view>
-        <view wx:if="{{detail === 'intelligence'}}" class="small">{{view.item.meta}}</view>
         <view class="small">{{view.item.meta}}</view>
-        <button wx:if="{{tab === 3 && view.item.review_id}}" class="link" bindtap="openMemoryReview" disabled="{{busy || loading}}">查看出处 · 经营复盘</button>
-        <button wx:if="{{view.source}}" class="link" bindtap="openMatters">查看关联经营事项</button>
+        <view wx:if="{{tab === 4 && view.item.canInspectDelivery}}" class="chips">
+          <button wx:if="{{view.source}}" class="primary" bindtap="openNoticeResult" disabled="{{busy || loading}}">查看情报原结果</button>
+          <button class="link" bindtap="openNoticeDelivery" disabled="{{busy || loading}}">投递状态</button>
+          <button wx:if="{{view.item.unread}}" class="link" bindtap="markNotice" disabled="{{busy}}">标为已读</button>
+        </view>
+        <block wx:if="{{detail === 'item' && tab <= 2}}"><include src="task-tools.wxml"/></block>
+        <button wx:if="{{tab === 2 && view.source && view.sourceVersion}}" class="link" disabled="{{busy}}" bindtap="openReportMatters">查看关联经营事项</button>
+        <button wx:elif="{{tab !== 2 && view.source}}" class="link" bindtap="openMatters">查看关联经营事项</button>
         <view wx:if="{{!view.rows.length}}" class="empty">{{detail === 'intelligence' ? '本页暂无情报变化' : tab === 0 ? '本页暂无消息' : tab === 4 ? '没有可查看的附加内容' : '暂无可阅读的正文'}}</view>
-        <view wx:for="{{view.rows}}" wx:key="id" class="card list">
+        <view wx:for="{{view.rows}}" wx:key="id" class="card list" id="task-block-{{index}}">
           <view class="small">{{item.title}}</view>
           <text selectable="{{true}}" class="reading">{{item.body}}</text>
           <button wx:if="{{item.source}}" class="link line" bindtap="openMatters" data-index="{{index}}">查看关联经营事项</button>
@@ -88,7 +129,11 @@
     </block>
     <block wx:else>
       <block wx:if="{{tab === 4}}"><include src="personal.wxml"/></block>
-      <view wx:else class="info">{{tab === 0 ? '可查阅对话和消息。暂不支持提问、语音或上传。' : tab === 3 ? '可查看记忆内容和状态。暂不支持编辑或确认记忆。' : '可查阅任务状态和已有结果。暂不支持录音、新建、执行或分享。'}}</view>
+      <view wx:else class="card">
+        <view class="small">{{tab === 1 ? '从已上传的原音创建会议，可先从微信选择录音。' : '进入对话，在你发送的消息下选择「生成报告」。'}}</view>
+        <button class="primary wide" bindtap="chooseTaskSource" disabled="{{busy || loading}}">{{tab === 1 ? '选择录音创建会议' : '选择对话生成报告'}}</button>
+        <button wx:if="{{tab === 2}}" class="link wide" bindtap="openReportBuilder" disabled="{{busy || loading}}">多来源报告与分章大纲</button>
+      </view>
       <block wx:if="{{view}}">
         <view wx:if="{{!view.rows.length}}" class="empty">本页暂无{{listTitles[tab]}}</view>
         <button wx:for="{{view.rows}}" wx:key="id" class="card row" data-index="{{index}}" bindtap="openItem">
@@ -101,9 +146,9 @@
       <view wx:if="{{enterpriseError}}" class="info alert">{{enterpriseError}}</view>
       <button wx:if="{{enterpriseRetry}}" class="primary wide" bindtap="retryEnterprise" disabled="{{busy}}">按原内容重试</button>
     </block>
-    <view wx:if="{{view && !metricEditing && (view.pages > 1 || number > 1)}}" class="between pager">
+    <view wx:if="{{view && operatorSelected < 0 && !scheduleEditor && !memoryDraft && !metricEditing && !authorDraft && !authorRetry && (view.pages > 1 || number > 1)}}" class="between pager">
       <button class="link" data-step="-1" disabled="{{number <= 1 || busy}}" bindtap="changePage">上一页</button>
-      <text class="small">第 {{number}} 页 · 共 {{view.total}} 条</text>
+      <text class="small">第 {{number}} 页{{detail === 'fileManager' || detail === 'billing' || view.total === null ? '' : ' · 共 ' + view.total + ' 条'}}</text>
       <button class="link" data-step="1" disabled="{{number >= view.pages || busy}}" bindtap="changePage">下一页</button>
     </view>
   </block>

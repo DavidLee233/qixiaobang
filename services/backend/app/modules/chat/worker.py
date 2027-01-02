@@ -244,15 +244,22 @@ def process_subject(
                 else:
                     repository.cancel_before_model(work)
                 return True
-        # 发送许可已提交。在网络等待期间不占用连接；一旦可能发出就按原日核账。
-        try:
-            result = (
-                consume_stream(client, actor, work, request, source_refs, source_status)
-                if work.snapshot.get("stream")
-                else client.generate(request)
-            )
-        except Exception as exc:
-            error = _provider_failure(exc)
+            deadline = repository.dispatch_deadline
+        # 提交或恢复调度可能跨 UTC 日、超过失联接管时限。此处仅挡住首次调用，
+        # 不拒收已经发出的跨日结果。许可已落库，不能走未发送取消或推断零费用；
+        # 沿用下方未知用量收口，若已被接管则由领取代次及任务状态阻止重复记账。
+        sending_at = now()
+        if deadline is None or sending_at >= deadline or sending_at.date().isoformat() != work.quota_day:
+            error = "worker_interrupted_usage_unknown"
+        else:
+            try:
+                result = (
+                    consume_stream(client, actor, work, request, source_refs, source_status)
+                    if work.snapshot.get("stream")
+                    else client.generate(request)
+                )
+            except Exception as exc:
+                error = _provider_failure(exc)
     with Session(engine) as session, session.begin():
         context(session, actor)
         ExecutionRepository(session, actor).finish(

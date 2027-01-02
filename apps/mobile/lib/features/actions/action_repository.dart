@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import '../../core/api.dart';
+import '../../core/private_download.dart';
 import '../../core/resource.dart';
 import '../tasks/report_plan.dart';
 import '../lessons/lesson_repository.dart';
@@ -222,10 +223,17 @@ class ActionRepository {
 
   ResourceModel fileList() => ResourceModel(_session, '/files');
 
+  String _evidencePath(String id, EvidenceAttachment attachment) =>
+      '${_path(id)}/evidence/${attachment.version}';
+
+  PrivateDownload evidenceDownload(String id, EvidenceAttachment attachment) =>
+      PrivateDownload(_session.api, _evidencePath(id, attachment),
+          attachment.name, attachment.size);
+
   Future<Uint8List> download(String id, EvidenceAttachment attachment) {
     _check();
-    return readEvidence(_session, '${_path(id)}/evidence/${attachment.version}',
-        attachment.size);
+    return readEvidence(
+        _session, _evidencePath(id, attachment), attachment.size);
   }
 
   /// 复盘与已验收行动一一对应。从记忆反查时也只请求受授权的上下文，

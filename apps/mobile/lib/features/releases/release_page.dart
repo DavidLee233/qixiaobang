@@ -139,6 +139,17 @@ class ReleasePrompt extends StatelessWidget {
   );
 }
 
+bool get supportsInstallCheck =>
+    !kIsWeb &&
+    (defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS);
+
+String get releaseHint => supportsInstallCheck
+    ? '查看安装版本并检查更新'
+    : kIsWeb
+        ? '查看网页版更新日志；保存编辑后刷新页面获取更新。'
+        : '查看桌面版更新日志；请通过原安装渠道检查更新。';
+
 class ReleasePage extends StatefulWidget {
   final ReleaseModel model;
   final bool ownsModel;
@@ -148,14 +159,10 @@ class ReleasePage extends StatefulWidget {
 }
 
 class _ReleasePageState extends State<ReleasePage> {
-  bool get mobile =>
-      !kIsWeb &&
-      (defaultTargetPlatform == TargetPlatform.android ||
-          defaultTargetPlatform == TargetPlatform.iOS);
   @override
   void initState() {
     super.initState();
-    if (mobile) widget.model.check(force: true);
+    if (supportsInstallCheck) widget.model.check(force: true);
   }
 
   @override
@@ -175,7 +182,7 @@ class _ReleasePageState extends State<ReleasePage> {
         appBar: AppBar(title: const Text('版本与更新')),
         body: ReleaseNotesView(
           repository: ReleaseNotesRepository(model.repository.baseUrl),
-          updateHeader: mobile
+          updateHeader: supportsInstallCheck
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -212,7 +219,7 @@ class _ReleasePageState extends State<ReleasePage> {
                     ],
                   ],
                 )
-              : null,
+              : Text(releaseHint),
         ),
       );
     },

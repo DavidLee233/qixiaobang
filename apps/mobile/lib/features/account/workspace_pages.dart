@@ -14,6 +14,8 @@ class _NotificationResourceModel extends ResourceModel {
   final String? expectedId;
   final String? _token;
   final String _baseUrl;
+  @override
+  bool get recheckOnResume => true;
   _NotificationResourceModel(super.repository, super.path, {this.expectedId})
       : _token = repository.api.token,
         _baseUrl = repository.api.dio.options.baseUrl;
@@ -60,7 +62,8 @@ bool _notificationCancelled(Json row) =>
 bool _notificationAvailable(Json row) =>
     row['status'] == 'active' && row['available'] == true;
 String _notificationTitle(Json row) =>
-    _notificationCancelled(row) ? '情报提醒已失效' : '${row['title'] ?? '通知'}';
+    _notificationCancelled(row) ? '情报提醒已失效'
+        : _notificationAvailable(row) ? '${row['title'] ?? '通知'}' : '通知';
 String _notificationState(Json row) => _notificationCancelled(row)
     ? '已失效'
     : !_notificationAvailable(row)
@@ -284,7 +287,9 @@ class _NotificationDetailState extends State<NotificationDetail> {
                           }),
                 ),
               if (NativeNotifications().supported)
-                const Text('仅在你点击时向本机申请显示提醒，不代表已接入云推送。'),
+                const Text('仅在你点击时向本机申请显示提醒，不代表已接入云推送。')
+              else
+                const Text('当前客户端不支持系统提醒。请在站内通知记录中刷新查看。'),
               FilledButton(
                   onPressed: busy ||
                           !available ||
@@ -431,8 +436,8 @@ class _SettingsEditorState extends State<_SettingsEditor> {
   late String mode = widget.model.data['memory_mode']?.toString() ?? 'off';
   @override
   Widget build(BuildContext context) => Column(children: [
-        const Text(
-            '这些设置决定情报与记忆的授权范围。情报受管执行还需部署允许并配置可用服务；部署未开启时不会真实调用。成功执行且发现去重后的新事件时生成站内提醒，结果请从通知打开任务查看。本地系统提醒需你主动点击，云推送尚未接入。'),
+        Text('这些设置决定情报与记忆的授权范围。情报受管执行还需部署允许并配置可用服务；部署未开启时不会真实调用。成功执行且发现去重后的新事件时生成站内提醒，结果请从通知打开任务查看。'
+            '${NativeNotifications().supported ? "本地系统提醒需你主动点击，云推送尚未接入。" : "请刷新站内通知记录查看提醒，云推送尚未接入。"}'),
         SwitchListTile(
             title: const Text('开启情报哨兵'),
             value: enabled,
@@ -441,7 +446,8 @@ class _SettingsEditorState extends State<_SettingsEditor> {
                 : (v) => setState(() => enabled = v)),
         SwitchListTile(
             title: const Text('自动提取关注方向'),
-            subtitle: const Text('开启后授权后续服务从咨询中提出关注候选'),
+            subtitle: const Text(
+                '同时开启情报哨兵和自动提取后，在新咨询中说“请关注原材料价格”即可生成候选。仅在本地提取，不自动关注或联网。关闭任一开关并保存，会清空待确认的候选。'),
             value: extract,
             onChanged: widget.model.saving
                 ? null

@@ -1,4 +1,11 @@
-<block wx:if="{{detail === 'matters'}}">
+<block wx:if="{{authorRetry}}">
+  <view class="info alert">{{authorError}}</view>
+  <button class="primary wide" bindtap="retryCard" disabled="{{busy}}">按原内容重试</button>
+</block>
+<block wx:elif="{{authorDraft}}"><include src="matter-editor.wxml"/></block>
+<block wx:elif="{{detail === 'matters'}}">
+  <button wx:if="{{!matterSource || matterSource.version > 0}}" class="primary wide" bindtap="editCard" disabled="{{busy || loading}}">{{matterSource ? '关联此来源新建决策卡' : '新建决策卡'}}</button>
+  <view wx:if="{{authorError}}" class="info alert">{{authorError}}</view>
   <view class="info">{{view.sourceLabel ? '与这条' + view.sourceLabel + '关联的本人事项' : '我发起的事项和指定我决策的事项'}} · 共 {{view.total}} 条</view>
   <view wx:if="{{!view.rows.length}}" class="empty">本页暂无经营事项</view>
   <button wx:for="{{view.rows}}" wx:key="id" class="card row {{item.can_decide ? 'chosen' : ''}}" data-index="{{index}}" bindtap="openMatter">
@@ -12,13 +19,31 @@
 <block wx:else>
   <view wx:if="{{detail === 'snapshot'}}" class="info">历史快照 · 仅供查阅，返回决策卡可查看最新状态。</view>
   <view class="heading">{{view.title}}</view>
-  <view wx:if="{{detail === 'matter' && matterReturn.detail === 'metric' && view.status === 'draft'}}" class="info">当前是本人决策草稿，请在支持编辑的客户端核对决策卡并提交审批。批准后可派发行动。</view>
   <view class="between">
     <text>V{{view.version}} · {{view.label}}</text>
     <text class="small">{{view.is_owner ? '我发起' : '指定我决策'}}</text>
   </view>
   <view class="small">更新于 {{view.updated_at}}</view>
   <view wx:if="{{view.approverLabel}}" class="small">决策人　{{view.approverLabel}}</view>
+  <block wx:if="{{detail === 'matter' && view.is_owner}}">
+    <view wx:if="{{approverRows}}" class="card chosen list">
+      <view class="label">选择本企业审批人</view>
+      <picker range="{{approverRows}}" value="{{approverIndex + 1}}" bindchange="pickApprover" disabled="{{busy}}">
+        <view class="field between">{{approverRows[approverIndex + 1]}}<image src="/assets/right.svg"/></view>
+      </picker>
+      <view class="info">请核对下方完整卡片和手填出处。提交后仅指定管理员可审批，私有来源和原件不会共享。</view>
+      <view class="between">
+        <button class="link" bindtap="cancelCard" disabled="{{busy}}">取消</button>
+        <button class="primary" bindtap="submitCard" disabled="{{busy || approverIndex < 0}}">提交审批</button>
+      </view>
+    </view>
+    <view wx:elif="{{view.status !== 'pending'}}" class="between actions">
+      <button class="link" bindtap="editCard" disabled="{{busy || loading}}">{{view.status === 'draft' ? '编辑草稿' : '修订为新草稿'}}</button>
+      <button wx:if="{{view.status === 'draft'}}" class="primary" bindtap="chooseApprover" disabled="{{busy || loading}}">发起审批</button>
+    </view>
+    <button wx:else class="link" bindtap="withdrawCard" disabled="{{busy || loading || decisionError}}">撤回审批后再修改</button>
+    <view wx:if="{{authorError}}" class="info alert">{{authorError}}</view>
+  </block>
   <view wx:if="{{view.reason || view.selectedName}}" class="card list chosen">
     <view wx:if="{{view.selectedName}}">已批准方案　{{view.selectedName}}</view>
     <view class="small">处理理由</view>
@@ -51,7 +76,11 @@
   </view>
   <view wx:if="{{view.is_owner && view.card.sources.length}}" class="card">
     <view class="small">关联来源 · 编号仅自己可见</view>
-    <view wx:for="{{view.card.sources}}" wx:key="index" class="line">{{item.label}} · V{{item.version}}<view class="small">{{item.id}}</view></view>
+    <view wx:for="{{view.card.sources}}" wx:key="index" class="line">{{item.label}} · V{{item.version}}<view class="small">{{item.id}}</view>
+      <button wx:if="{{item.kind !== 'message'}}" class="link" bindtap="inspectSource" disabled="{{busy || loading}}"
+        data-index="{{index}}" data-card="{{view.id}}" data-revision="{{view.version}}" data-id="{{item.id}}" data-kind="{{item.kind}}" data-version="{{item.version}}">核对私有任务标题</button>
+      <view class="reading" wx:if="{{privateSource && privateSource.index === index}}">{{privateSource.title}}</view>
+    </view>
   </view>
   <view class="card reading">
     <view class="small">待验证假设</view>{{view.card.assumptions || '未填写'}}

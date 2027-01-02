@@ -30,7 +30,9 @@ class TaskUsagePage extends StatefulWidget {
 }
 
 class _TaskUsageState extends State<TaskUsagePage> {
-  late final repository = TaskSessionRepository(widget.repository);
+  static const _expired = '账号或服务地址已变化，请重新打开任务用量页面。';
+  late final repository =
+      TaskSessionRepository(widget.repository, expiredMessage: _expired);
 
   @override
   Widget build(BuildContext context) => DataPage(
@@ -43,7 +45,7 @@ class _TaskUsageState extends State<TaskUsagePage> {
                   ? '/memory-candidates/${widget.taskId}/model-extraction/usage'
                   : '/tasks/${widget.taskId}/usage'),
       content: (_, model) => !repository.active
-          ? const Text('账号或服务地址已变化，请重新打开任务用量页面。')
+          ? const Text(_expired)
           : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               const Text('预留是执行预算，结算后释放剩余部分。未知用量会保留预留，交由平台核对，不会自动重发任务。'),
               if (rows(model.data).isEmpty)

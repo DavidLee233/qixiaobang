@@ -83,10 +83,62 @@ def is_packed(raw: str | bytes) -> bool:
     return raw.startswith(b"!") if isinstance(raw, bytes) else raw.startswith("!")
 
 
+def _repeated_floats(raw: bytes) -> list[float] | None:
+    """为单行旧 JSON 复用重复的浮点片段。未命中或格式异常时由调用方整行解析。
+
+    只处理有界的二进制原文，先探测相邻片段，避免给一般稠密行建立字典。
+    探测仅决定是否尝试，实际复用要求原文字节完全相同。每段都必须独立
+    解出非空的纯浮点列表，故切下的逗号只能是顶层元素分隔符。整数、布尔、
+    嵌套结构等交回原解析器，不能通过拼接或强转改变坐标类型及校验语义。
+
+    片段只活到本行返回，复用的 float 不可变。每行仍返回独立列表，不产生
+    副本摘要或认证标记，不保留来源信息。有限性、维度和来源由原流程重验。
+    """
+    if raw[:1] != b"[" or raw[-1:] != b"]":
+        return None
+    # 先比整块，几项连续零值不足以说明该行适合分段。起点与后续切分
+    # 一致，保证通过探测就有可直接复用的完整片段。
+    first = raw.find(b",", 513, 577)
+    if first < 0:
+        return None
+    stop = raw.find(b",", first + 513, first + 577)
+    if stop < 0 or not raw.startswith(raw[first : stop + 1], stop):
+        return None
+
+    blocks: dict[bytes, list[float]] = {}
+    result: list[float] = []
+    start, end = 1, len(raw) - 1
+    while start < end:
+        # 约半 KiB 一段，兼顾局部改值时的重解成本和短数字的循环次数。
+        stop = raw.find(b",", start + 512)
+        if stop < 0:
+            stop = end
+        part = raw[start:stop]
+        values = blocks.get(part)
+        if values is None:
+            try:
+                values = from_json(b"[" + part + b"]", cache_strings=False, allow_partial=False)
+            except ValueError:
+                return None
+            if not values or set(map(type, values)) != {float}:
+                return None
+            blocks[part] = values
+        result.extend(values)
+        start = stop + 1
+    # 最后一个逗号若恰好落在切分处，不能把缺失的末元素当作正常结束。
+    return result if start == len(raw) else None
+
+
 def decode_payload(raw: str | bytes) -> tuple[list[float] | array[float], bytes | None] | None:
     """仅 SQL 投影可加感叹号前缀。合法 JSON 不会以此开头，坏副本必须回读。"""
     if is_packed(raw):
         return unpack_vector(raw[1:])
+    # 仅 PG 二进制投影的较长 JSON 值值得探测。上限按每维 32 字节给常规
+    # 双精度表示留余量，超长原文仍完整读取，不扩大单行片段字典。
+    if isinstance(raw, bytes) and 4096 <= len(raw) <= MAX_DIMENSIONS * 32:
+        repeated = _repeated_floats(raw)
+        if repeated is not None:
+            return repeated, None
     try:
         values = from_json(raw, cache_strings=False, allow_partial=False)
     except ValueError:

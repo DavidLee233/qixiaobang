@@ -4,8 +4,7 @@
 
 <p align="center">
   <strong>经营决策 · 企业知识 · 行动复盘 · 全端协同</strong><br>
-  <img alt="版本" src="https://img.shields.io/badge/版本-0.3.0%20候选-34383E">
-  <img alt="客户端" src="https://img.shields.io/badge/客户端-7%20端-416E61">
+  <strong>0.3.0 源码候选 · 七端工作区</strong>
 </p>
 
 ## 企小帮是什么
@@ -54,18 +53,35 @@ FastAPI、PostgreSQL、Redis/Celery 与 Nginx。模型和外部服务按配置�
 
 ## 本地开发
 
-准备 Docker Compose、Python 3.13 和 Flutter（版本见
-`apps/mobile/flutter-sdk.json`）。在 `infra` 将 `.env.example` 复制为本地
-`.env`，填写独立的数据库密码后，在仓库根目录运行：
+准备 Docker Compose、Git 和 Flutter（版本见 `apps/mobile/flutter-sdk.json`）。
+服务端镜像使用 Python 3.12。在 `infra` 将 `.env.example` 复制为本地
+`.env`，将两个数据库密码改为不同的随机 URL 安全字符串。创建空的
+`infra/secrets` 目录；不使用外部服务时无需放入密钥。保持真实调用和支付关闭。
+在仓库根目录运行：
 
 ```sh
 docker compose --env-file infra/.env -f infra/compose.yml up -d --build
+docker compose --env-file infra/.env -f infra/compose.yml ps -a
 ```
 
-打开 `http://127.0.0.1:18082/health` 检查服务。客户端目录中执行
-`flutter pub get`，再按目标平台运行 `flutter run`。iOS 和 macOS 构建需要
+打开 `http://127.0.0.1:18082/health` 检查服务。`migrate` 成功退出 0，其他服务应运行。
+首次建立企业账号可使用容器内邀请命令；将下方 UUID 替换为自己生成的企业 UUID，
+妥善保管一次性令牌，再在客户端注册：
+
+```sh
+docker compose --env-file infra/.env -f infra/compose.yml exec api python -m app.cli invite --tenant <TENANT_UUID> --role admin
+```
+
+客户端目录中执行 `flutter pub get`。原生端可在登录页配置 API 地址，或运行时使用：
+
+```sh
+flutter run --dart-define=API_BASE_URL=http://127.0.0.1:18082/api/v1
+```
+
+真机需填写可访问的服务地址；正式环境使用 HTTPS。浏览器通过同源网关访问 API，
+部署 Web 时需将构建产物与网关配置在同一来源。iOS 和 macOS 构建需要
 macOS/Xcode；Windows 和 Linux 桌面构建需要对应平台工具链。微信端使用微信
-开发者工具打开 `apps/wechat`，由构建方在 `miniprogram/config.js` 配置服务地址。
+开发者工具打开 `apps/wechat`，由构建方在 `miniprogram/config.js` 配置可信 HTTPS 服务地址。
 
 ## 版本与更新
 

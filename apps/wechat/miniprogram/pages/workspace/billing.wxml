@@ -1,0 +1,67 @@
+<view class="card">
+  <view class="small">{{view.sandbox ? '沙盒 · ' : ''}}可用帮豆</view>
+  <view class="title">{{view.balance}}</view>
+  <view>预留 {{view.reserved}} · 已消耗 {{view.used}}</view>
+  <view class="small">{{view.space}}</view>
+  <block wx:if="{{view.sandbox}}">
+    <view class="small">每份 {{view.cost}} 帮豆兑换 1 GiB 永久容量。沙盒不提供支付。</view>
+    <view wx:if="{{view.shortfall}}" class="small">余额不足，还差 {{view.shortfall}} 帮豆。</view>
+    <button class="link" bindtap="expandBilling" disabled="{{busy || loading || view.blocked || !!view.pending || !!view.shortfall}}">兑换 1 GiB 永久容量</button>
+  </block>
+  <view wx:else class="small">沙盒未开放，当前仅供查阅。</view>
+</view>
+<view wx:if="{{view.sandbox && view.blocked}}" class="info alert">无法核实本机请求记录，请检查微信存储再刷新。已暂停下单和兑换。</view>
+<view wx:if="{{view.sandbox && view.pending}}" class="card">
+  <view class="title">{{view.pending === 'order' ? '沙盒订单' : '容量兑换'}}待核对</view>
+  <view class="small">请先核对订单和流水。{{view.pending === 'order' ? '如需继续，请在套餐目录找到原套餐 ' + view.pendingId + '。' : '可用原请求号继续核对。'}}</view>
+  <button wx:if="{{view.pending === 'expand'}}" class="link" bindtap="retryBilling" disabled="{{busy || loading}}">按原请求继续兑换</button>
+  <button class="link danger" bindtap="clearBillIntent" disabled="{{busy || loading}}">已核对，清除本机请求号</button>
+</view>
+<view class="chips">
+  <button wx:for="{{view.labels}}" wx:key="*this" class="link {{billSection === index ? 'chosen' : ''}}" data-index="{{index}}" disabled="{{busy || loading}}" bindtap="switchBilling">{{item}}</button>
+</view>
+<view wx:if="{{billSection === 0 || billSection === 1}}" class="card">
+  <picker wx:if="{{billSection === 1}}" range="{{view.filters}}" value="{{billFilter}}" data-filter="yes" bindchange="switchBilling" disabled="{{busy || loading}}">
+    <view class="field">{{view.filters[billFilter]}} ▾</view>
+  </picker>
+  <block wx:else>
+    <picker range="{{view.kindLabels}}" value="{{view.kindIndex}}" data-name="kind" bindchange="filterBilling" disabled="{{busy || loading}}">
+      <view class="field">{{view.kindLabels[view.kindIndex]}} ▾</view>
+    </picker>
+    <picker range="{{view.sourceLabels}}" value="{{view.sourceIndex}}" data-name="source" bindchange="filterBilling" disabled="{{busy || loading}}">
+      <view class="field">{{view.sourceLabels[view.sourceIndex]}} ▾</view>
+    </picker>
+  </block>
+  <view class="small">{{billSection === 1 ? '下单' : '流水'}}日期（UTC，包含起止日）</view>
+  <view class="between">
+    <picker mode="date" value="{{view.query.since}}" data-name="since" bindchange="filterBilling" disabled="{{busy || loading}}"><view class="link">{{view.query.since || '开始日'}} ▾</view></picker>
+    <picker mode="date" value="{{view.query.until}}" data-name="until" bindchange="filterBilling" disabled="{{busy || loading}}"><view class="link">{{view.query.until || '结束日'}} ▾</view></picker>
+    <button class="link" data-name="reset" bindtap="filterBilling" disabled="{{busy || loading}}">重置</button>
+  </view>
+</view>
+<view class="info">{{view.filtered ? '筛选订单' : '全部订单'}} · {{view.totalOrders}} 笔<view>{{view.totals}}</view></view>
+<view wx:if="{{view.review}}" class="card">
+  <view class="title">沙盒订单核对</view>
+  <text class="small" selectable="{{true}}">{{view.review.id}}</text>
+  <view>{{view.review.message}}</view>
+  <view>{{view.review.value}}</view>
+  <view class="small">增量退款 {{view.review.refunds}} 笔 · 双渠道核对一致 {{view.review.matched}} 笔</view>
+  <view wx:if="{{view.review.state === 'refunded' && !view.review.refunds}}" class="small">整单退款不计入增量笔数。</view>
+  <button wx:if="{{view.review.canRestore}}" class="primary" data-id="{{view.review.id}}" bindtap="restoreBillOrder" disabled="{{busy || loading}}">恢复原周期权益</button>
+</view>
+<view wx:if="{{billSection === 5}}" class="info">已处理周期包含跳过的过期月份。实际发放见帮豆流水，过期月份不补发。</view>
+<view wx:if="{{!view.rows.length}}" class="empty">{{billSection === 4 ? '暂无可用套餐' : '暂无符合条件的记录'}}</view>
+<view wx:for="{{view.rows}}" wx:key="id" class="card">
+  <view class="between"><text class="grow">{{item.title}}</text><text class="small">{{item.date}}</text></view>
+  <view wx:if="{{item.note}}" class="small">{{item.note}}</view>
+  <view wx:if="{{item.value}}">{{item.value}}</view>
+  <block wx:if="{{billSection === 1}}">
+    <text class="small" selectable="{{true}}">订单号 {{item.id}}</text>
+    <button wx:if="{{view.sandbox && item.sandbox}}" class="link" data-id="{{item.id}}" data-index="{{index}}" bindtap="checkBillOrder" disabled="{{busy || loading}}">核对沙盒订单</button>
+  </block>
+  <text wx:if="{{billSection === 2 || billSection === 5}}" class="small" selectable="{{true}}">订阅号 {{item.subscription || item.id}}</text>
+  <block wx:if="{{billSection === 4 && view.sandbox}}">
+    <button wx:if="{{view.pending === 'order' && view.pendingId === item.id}}" class="primary" data-id="{{item.id}}" data-index="{{index}}" bindtap="retryBilling" disabled="{{busy || loading}}">按原请求继续下单</button>
+    <button wx:elif="{{!view.pending}}" class="primary" bindtap="createBillOrder" data-id="{{item.id}}" data-index="{{index}}" disabled="{{busy || loading || view.blocked}}">创建沙盒订单</button>
+  </block>
+</view>

@@ -1,0 +1,57 @@
+<view class="card-editor">
+  <view class="heading">{{detail === 'matters' ? '新建决策卡' : '修订决策卡 · V' + view.version}}</view>
+  <view class="info">先填三项必填内容即可保存私人草稿。切到后台前请保存，返回时会重新读取。</view>
+  <include src="matter-sources.wxml"/>
+  <block wx:for="{{editorFields.basics}}" wx:key="key">
+    <view class="label">{{item.label}} · 必填</view>
+    <textarea class="field" id="card-{{item.key}}" maxlength="{{item.max}}" value="{{authorDraft[item.key]}}" placeholder="{{item.hint}}" data-key="{{item.key}}" bindinput="cardInput" disabled="{{busy}}" adjust-position="{{false}}" bindfocus="keyboardChange" bindkeyboardheightchange="keyboardChange" bindblur="blur"/>
+  </block>
+  <button class="primary wide list" bindtap="saveCard" disabled="{{busy || sourcePicker.checking}}">保存草稿</button>
+  <view id="card-error" wx:if="{{authorError}}" class="info alert">{{authorError}}</view>
+  <view class="small line">下面的内容可稍后补充。发起审批需有事实与出处或信息缺口，并写明推断、方案比较、建议、下一步和目标指标。</view>
+  <view class="between">
+    <view class="label">事实 · {{authorDraft.facts.length}} / 12</view>
+    <button class="link" data-group="facts" bindtap="changeCardRows" disabled="{{busy || authorDraft.facts.length >= 12}}">＋ 添加事实</button>
+  </view>
+  <view wx:for="{{authorDraft.facts}}" wx:for-item="row" wx:for-index="pos" wx:key="uid" class="card">
+    <view class="between">
+      <text>事实 {{pos + 1}}</text>
+      <button class="link danger" data-group="facts" data-index="{{pos}}" bindtap="changeCardRows" disabled="{{busy}}">移除</button>
+    </view>
+    <block wx:for="{{editorFields.facts}}" wx:key="key">
+      <view class="label">{{item.label}}</view>
+      <textarea class="field" id="card-facts-{{pos}}-{{item.key}}" maxlength="{{item.max}}" value="{{row[item.key]}}" placeholder="{{item.hint}}" data-group="facts" data-index="{{pos}}" data-key="{{item.key}}" bindinput="cardInput" disabled="{{busy}}" adjust-position="{{false}}" bindfocus="keyboardChange" bindkeyboardheightchange="keyboardChange" bindblur="blur"/>
+    </block>
+    <view class="between line">我已核实此事实
+      <switch checked="{{row.verified}}" color="#88642e" data-group="facts" data-index="{{pos}}" data-key="verified" bindchange="cardInput" disabled="{{busy}}"/>
+    </view>
+  </view>
+  <block wx:for="{{editorFields.evidence}}" wx:key="key">
+    <view class="label">{{item.label}}</view>
+    <textarea class="field" id="card-{{item.key}}" maxlength="{{item.max}}" value="{{authorDraft[item.key]}}" placeholder="{{item.hint}}" data-key="{{item.key}}" bindinput="cardInput" disabled="{{busy}}" adjust-position="{{false}}" bindfocus="keyboardChange" bindkeyboardheightchange="keyboardChange" bindblur="blur"/>
+  </block>
+  <view class="small line">提审前至少提供两个不同名称的方案，逐一说明收益、成本和风险。</view>
+  <view class="between">
+    <view class="label">方案 · {{authorDraft.options.length}} / 5</view>
+    <button class="link" data-group="options" bindtap="changeCardRows" disabled="{{busy || authorDraft.options.length >= 5}}">＋ 添加方案</button>
+  </view>
+  <view wx:for="{{authorDraft.options}}" wx:for-item="row" wx:for-index="pos" wx:key="id" class="card">
+    <view class="between">
+      <text>方案 {{pos + 1}}</text>
+      <button class="link danger" data-group="options" data-index="{{pos}}" bindtap="changeCardRows" disabled="{{busy}}">移除</button>
+    </view>
+    <block wx:for="{{editorFields.options}}" wx:key="key">
+      <view class="label">{{item.label}}</view>
+      <textarea class="field" id="card-options-{{pos}}-{{item.key}}" maxlength="{{item.max}}" value="{{row[item.key]}}" placeholder="{{item.hint}}" data-group="options" data-index="{{pos}}" data-key="{{item.key}}" bindinput="cardInput" disabled="{{busy}}" adjust-position="{{false}}" bindfocus="keyboardChange" bindkeyboardheightchange="keyboardChange" bindblur="blur"/>
+    </block>
+  </view>
+  <block wx:for="{{editorFields.conclusion}}" wx:key="key">
+    <view class="label">{{item.label}}</view>
+    <textarea class="field" id="card-{{item.key}}" maxlength="{{item.max}}" value="{{authorDraft[item.key]}}" placeholder="{{item.hint}}" data-key="{{item.key}}" bindinput="cardInput" disabled="{{busy}}" adjust-position="{{false}}" bindfocus="keyboardChange" bindkeyboardheightchange="keyboardChange" bindblur="blur"/>
+  </block>
+  <view class="between actions">
+    <button class="link" bindtap="cancelCard" disabled="{{busy}}">取消编辑</button>
+    <button class="primary" bindtap="saveCard" disabled="{{busy || sourcePicker.checking}}">{{busy ? '保存中…' : '保存草稿'}}</button>
+  </view>
+  <view wx:if="{{authorError}}" class="info alert">{{authorError}}</view>
+</view>

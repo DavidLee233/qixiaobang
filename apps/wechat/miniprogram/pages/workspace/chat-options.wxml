@@ -1,0 +1,65 @@
+<view class="card list">
+  <view class="title">本次提问 · {{chatSkill.title}}</view>
+  <view class="chips">
+    <button wx:for="{{chatBuiltins}}" wx:key="id" data-id="{{item.id}}" disabled="{{busy || chatVoice}}"
+      bindtap="chooseChatSkill" class="chip {{chatSkill.id === item.id ? 'on' : ''}}">{{item.title}}</button>
+  </view>
+  <button class="link" bindtap="loadChatSkills" data-delta="{{0}}" disabled="{{busy || chatVoice}}">{{chatSkills ? '刷新企业技能' : '选择企业技能'}}</button>
+  <block wx:if="{{chatSkills}}">
+    <view class="small" wx:if="{{!chatSkills.rows.length}}">本页没有可用的企业技能</view>
+    <button wx:for="{{chatSkills.rows}}" wx:key="id" class="link" bindtap="chooseChatSkill"
+      data-id="{{item.id}}" disabled="{{busy || chatVoice}}">{{item.title}}</button>
+    <view class="between">
+      <button class="link" disabled="{{busy || chatSkills.page <= 1}}" bindtap="loadChatSkills" data-delta="{{-1}}">上一页</button>
+      <view class="small">第 {{chatSkills.page}} 页</view>
+      <button class="link" disabled="{{busy || !chatSkills.more}}" bindtap="loadChatSkills" data-delta="{{1}}">下一页</button>
+    </view>
+  </block>
+  <view class="small">仅本次允许将所选资料的相关摘录交给当前决策模型，不用于公开搜索。</view>
+  <label class="row"><switch checked="{{chatFlags.use_knowledge}}" disabled="{{busy || chatVoice}}" data-key="use_knowledge" bindchange="toggleChatOption"/>知识库</label>
+  <label class="row"><switch checked="{{chatFlags.use_company_profile}}" disabled="{{busy || chatVoice}}" data-key="use_company_profile" bindchange="toggleChatOption"/>已发布企业档案</label>
+  <label class="row"><switch checked="{{chatFlags.use_memories}}" disabled="{{busy || chatVoice}}" data-key="use_memories" bindchange="toggleChatOption"/>本人已确认记忆</label>
+  <block wx:if="{{chatSemantic && chatFlags.use_memories}}">
+    <view class="small">远端语义检索会将问题和最多 24 条已确认记忆摘录交给平台配置的向量或重排服务，可能消耗帮豆。</view>
+    <label class="row"><switch checked="{{chatFlags.semantic_memories}}" disabled="{{busy || chatVoice}}" data-key="semantic_memories" bindchange="toggleChatOption"/>远端语义检索</label>
+  </block>
+  <view wx:if="{{chatGrant}}" class="info">
+    <view>已确认的外部资料</view>
+    <view wx:if="{{chatGrant.search}}">{{chatGrant.config.searchName}} · {{chatGrant.query}} {{chatGrant.web ? '· 读取命中网页' : ''}}</view>
+    <view wx:if="{{chatGrant.document}}">{{chatGrant.config.documentName}} · {{chatGrant.file.name}}</view>
+  </view>
+  <view class="between">
+    <button class="link" disabled="{{busy || chatVoice}}" bindtap="editExternal">{{chatGrant || chatExternal ? '重新选择外部资料' : '添加外部资料'}}</button>
+    <button wx:if="{{chatGrant || chatExternal}}" class="link" disabled="{{busy || chatVoice}}" bindtap="removeExternal">{{chatExternal ? '取消添加' : '移除外部资料'}}</button>
+  </view>
+  <block wx:if="{{chatExternal}}">
+    <view class="small">发送问题后才处理外部资料，摘录会交给当前决策模型。请勿提交客户信息、密钥或企业机密。</view>
+    <block wx:if="{{chatExternal.config.search}}">
+      <input class="field" maxlength="320" placeholder="单独填写公开关键词，最多 160 字" value="{{chatExternal.query}}"
+        bindinput="editPublicQuery" disabled="{{busy || chatVoice}}" adjust-position="{{false}}"
+        bindfocus="keyboardChange" bindkeyboardheightchange="keyboardChange" bindblur="blur"/>
+      <label class="row"><switch checked="{{chatExternal.search}}" disabled="{{busy || chatVoice || !chatExternal.query}}"
+        data-key="search" bindchange="toggleExternal"/>同意把关键词发给 {{chatExternal.config.searchName}} 搜索</label>
+      <label wx:if="{{chatExternal.config.web}}" class="row"><switch checked="{{chatExternal.web}}" disabled="{{busy || chatVoice || !chatExternal.search}}"
+        data-key="web" bindchange="toggleExternal"/>同意访问搜索命中的公开网站并读取网页</label>
+    </block>
+    <block wx:if="{{chatExternal.config.document}}">
+      <button class="link" bindtap="loadChatFiles" data-delta="{{0}}" disabled="{{busy || chatVoice}}">从我的文件选择 PDF（最多 10 MiB）</button>
+      <block wx:if="{{chatFiles}}">
+        <view wx:if="{{!chatFiles.rows.length}}" class="small">本页没有可用的 PDF</view>
+        <button wx:for="{{chatFiles.rows}}" wx:key="id" class="link" data-id="{{item.id}}" bindtap="chooseChatFile" disabled="{{busy || chatVoice}}">{{item.name}}</button>
+        <view class="between">
+          <button class="link" disabled="{{busy || !chatFiles.offset}}" bindtap="loadChatFiles" data-delta="{{-1}}">上一页</button>
+          <button class="link" disabled="{{busy || !chatFiles.more}}" bindtap="loadChatFiles" data-delta="{{1}}">下一页</button>
+        </view>
+      </block>
+      <block wx:if="{{chatExternal.file}}">
+        <view>{{chatExternal.file.name}}</view>
+        <button class="link" bindtap="chooseChatFile" data-id="" disabled="{{busy || chatVoice}}">移除 PDF</button>
+        <label class="row"><switch checked="{{chatExternal.document}}" data-key="document" bindchange="toggleExternal"
+          disabled="{{busy || chatVoice}}"/>同意将这个 PDF 交给 {{chatExternal.config.documentName}} 解析</label>
+      </block>
+    </block>
+    <button class="primary wide" disabled="{{busy || chatVoice || (!chatExternal.search && !chatExternal.document)}}" bindtap="confirmExternal">确认添加所选资料</button>
+  </block>
+</view>

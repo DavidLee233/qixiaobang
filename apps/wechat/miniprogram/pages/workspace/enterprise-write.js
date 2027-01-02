@@ -9,7 +9,7 @@ const { writeLesson, departments } = require('../../lessons')
 const { emptyReviewInput } = require('./review')
 
 const emptyEnterpriseInput = { enterpriseError: '', enterpriseRetry: false, shareEditing: false,
-  lessonOperation: '', departmentIndex: -1 }
+  lessonOperation: '', departmentIndex: -1, departmentQuery: '', departmentHits: null }
 
 function ready(page, detail) {
   const d = page.data

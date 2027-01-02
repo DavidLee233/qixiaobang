@@ -183,6 +183,14 @@ def skill_draft(capability_id: Identifier, body: SkillDraft, service: Service) -
     }
 
 
+# 微信以 PUT 提交完整草稿，原有客户端仍可 PATCH。两个入口共用同一白名单、
+# 平台权限校验与写事务，正文不能包含发布状态。版本为目录的乐观锁，并非路径中的
+# 草稿序号；重放旧版本会冲突回滚，不能重写已发布内容或重复追加审计。
+@router.put(
+    "/admin/capabilities/skills/{capability_id}/versions/{revision}",
+    response_model=Envelope[RevisionView],
+    operation_id="replaceCapabilitySkillDraft",
+)
 @router.patch(
     "/admin/capabilities/skills/{capability_id}/versions/{revision}",
     response_model=Envelope[RevisionView],
@@ -217,6 +225,13 @@ def mcp_draft(capability_id: Identifier, body: McpDraft, service: Service) -> An
     }
 
 
+# 与技能草稿相同的兼容入口。连接器和只读工具列表作为整体替换，仅允许草稿态；
+# 服务层仍校验对象架构、版本与操作者。不会提交审核、加载连接器或发起外部请求。
+@router.put(
+    "/admin/capabilities/mcp-services/{capability_id}/versions/{revision}",
+    response_model=Envelope[RevisionView],
+    operation_id="replaceMcpServiceDraft",
+)
 @router.patch(
     "/admin/capabilities/mcp-services/{capability_id}/versions/{revision}",
     response_model=Envelope[RevisionView],

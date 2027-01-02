@@ -41,6 +41,11 @@ image { width:18px; height:18px; flex:none; }
 .arrow { transform:scaleX(-1); }
 .field { display:block; width:100%; border:1px solid #aea89c; border-radius:9px; background:white; padding:10px 12px; min-height:46px; font-size:15px; line-height:24px; }
 textarea.field { height:146px; padding:12px; }
+.card-editor textarea.field { height:88px; }
+.card-editor .label { font-size:15px; margin-top:12px; }
+.card-editor .between { margin-top:10px; }
+.card-editor .between .label { margin:0; }
+.card-editor .card { margin-top:8px; }
 .field:focus { border-color:#967034; }
 .actions { margin:8px 0; }
 .square { width:42px; flex:none; }

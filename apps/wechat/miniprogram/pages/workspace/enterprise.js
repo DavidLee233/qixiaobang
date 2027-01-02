@@ -72,15 +72,27 @@ const enterpriseHandlers = {
     if (!ready(this, 'lessons') || !this.api.isAdmin()) return
     return this.navigate({ detail: 'departments', title: '部门授权', enterpriseBack: listRoute(this.data) })
   },
+  // 保留服务端原序号和版本映射。只匹配屏幕上的编号、部门，不按完整内部 ID 搜索。
+  filterDepartment(event) {
+    if (!ready(this, 'departments') || !this.api.isAdmin() || !this.data.view) return
+    const departmentQuery = event.detail.value
+    const query = departmentQuery.trim().toLowerCase()
+    const departmentHits = query ? this.data.view.rows.map(row =>
+      row.label.toLowerCase().includes(query) || (row.department || '未分配').toLowerCase().includes(query)) : null
+    this.setData({ departmentQuery, departmentHits, departmentIndex: -1,
+      enterpriseError: departmentHits && !departmentHits.some(Boolean) ? '没有匹配的成员或部门。' : '' })
+  },
   selectDepartment(event) {
     if (!ready(this, 'departments') || !this.data.view) return
     const index = Number(dataset(event).index)
-    if (index !== -1 && !this.data.view.rows[index]) return
+    if (!this.api.isAdmin() || !Number.isInteger(index) || (index !== -1 &&
+        (!this.data.view.rows[index] || (this.data.departmentHits && !this.data.departmentHits[index])))) return
     this.setData({ departmentIndex: index, enterpriseError: '', anchor: index < 0 ? 'start' : 'departmentForm' })
   },
   saveDepartment(event) {
     confirmWrite(this, 'departments', view => {
       const index = this.data.departmentIndex
+      check(!this.data.departmentHits || this.data.departmentHits[index])
       const row = view.rows[index]
       check(row && this.api.isAdmin() && this.departmentIds && this.departmentIds[index])
       const department = departmentName(event.detail.value.department)

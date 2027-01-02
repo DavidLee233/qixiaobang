@@ -8,6 +8,7 @@
 
 import hashlib
 import json
+from uuid import uuid4
 from datetime import datetime, timedelta, timezone
 from typing import Callable, Any
 
@@ -158,7 +159,9 @@ class Commerce:
         if not key or len(key) > 100:
             raise CommerceError("INVALID_IDEMPOTENCY_KEY", 422)
         # 周期号和订单号可从本人列表看到。避免外部幂等键提前占用内部结案凭证。
-        if key.startswith(("cycle:", "payment:")) and command not in {"sandbox_cycle", "sandbox_payment"}:
+        if key.startswith(("expiry:", "referral:")) or (
+            key.startswith(("cycle:", "payment:")) and command not in {"sandbox_cycle", "sandbox_payment"}
+        ):
             raise CommerceError("INVALID_IDEMPOTENCY_KEY", 422)
         account = self._account()
         digest = hashlib.sha256(
@@ -248,17 +251,23 @@ class Commerce:
     def _finish(self, budget: Budget, actual: int, key: str, state: str) -> None:
         """从预留批次结算实际积分，余量回原批次；过期批次释放后仍不可消费。"""
         remaining = actual
-        allocations = self.s.scalars(
-            select(Allocation)
-            .where(Allocation.budget_id == budget.id, *self._scope(Allocation))
-            .order_by(Allocation.batch_id)
+        # 按预留时的到期顺序核销，而不是随机批次号。即使期间已过期也必须
+        # 结清原预留。账户锁下同一查询锁定并刷新批次，避免逐条读取旧快照。
+        allocations = self.s.execute(
+            select(Allocation, Batch)
+            .join(Batch, Batch.id == Allocation.batch_id)
+            .where(Allocation.budget_id == budget.id, *self._scope(Allocation), *self._scope(Batch))
+            .order_by(Batch.expires_at.asc().nullslast(), Batch.created_at, Batch.id)
+            .with_for_update(of=Batch)
+            .execution_options(populate_existing=True)
         )
-        for allocation in allocations:
-            batch = self._owned(Batch, allocation.batch_id)
+        for allocation, batch in allocations:
             consumed = min(remaining, allocation.amount)
             batch.reserved -= allocation.amount
             batch.available += allocation.amount - consumed
             remaining -= consumed
+        if remaining:
+            raise CommerceError("INCOMPLETE_ALLOCATION")
         budget.state, budget.settled = state, actual
         if actual:
             self._ledger(key, "consume", actual, "usage", budget.id)
@@ -269,6 +278,17 @@ class Commerce:
         """只写清理意图且保留占用；外层提交后 cleanup 才能实际删除字节。"""
         if file.state in {"uploading", "ready"}:
             file.state = state
+
+    def _internal_key(self, prefix: str, identifier: str) -> str:
+        """旧版可能已将内部键当成客户请求键，不能使旧账永久阻塞后续操作。
+
+        在账户锁内识别既有冲突，不改历史流水；仅冲突时分配新的受保留键。
+        幂等边界仍是同事务锁定的预算终态或推荐领奖标志，关联编号保持原值。
+        """
+        key = prefix + identifier
+        if self.s.get(Operation, (self.actor.tenant_id, self.actor.user_id, key)):
+            return prefix + uuid4().hex
+        return key
 
     def _reap(self, account: Account) -> None:
         """按账户串行回收过期上传与预算；维护进程通过 prepare_cleanup 逐用户调用。
@@ -288,7 +308,7 @@ class Commerce:
             .where(*self._scope(Budget), Budget.state == "reserved", Budget.expires_at <= now())
             .with_for_update()
         ):
-            self._finish(budget, 0, "expiry:" + budget.id, "expired")
+            self._finish(budget, 0, self._internal_key("expiry:", budget.id), "expired")
         self.s.flush()
 
     def cleanup(self) -> dict[str, Any]:
@@ -354,7 +374,13 @@ class Commerce:
             )
             self.s.add(batch)
             self.s.flush()
-            self._ledger("referral:" + referral.id, "grant", referral.reward, "sandbox_referral", referral.id)
+            self._ledger(
+                self._internal_key("referral:", referral.id),
+                "grant",
+                referral.reward,
+                "sandbox_referral",
+                referral.id,
+            )
             referral.reward_claimed = True
         self.s.flush()
 

@@ -1,0 +1,35 @@
+<view class="card chosen">
+  <view class="between">
+    <view class="title">按顺序建会 · 已选 {{longOrder.selected.length}} / 24</view>
+    <button class="link" bindtap="closeLongOrder" disabled="{{busy || loading}}">返回</button>
+  </view>
+  <view wx:for="{{longOrder.selected}}" wx:key="id" class="line">
+    <view class="label">{{index + 1}}. {{item.name}}</view>
+    <view wx:if="{{!longOrder.title}}" class="between">
+      <button class="link" data-id="{{item.id}}" data-action="up" bindtap="pickLongAudio" disabled="{{!index || busy}}">上移</button>
+      <button class="link danger" data-id="{{item.id}}" data-action="remove" bindtap="pickLongAudio" disabled="{{busy}}">移除</button>
+    </view>
+  </view>
+  <block wx:if="{{longOrder.created}}">
+    <view class="label">{{longOrder.title}} · 已创建</view>
+    <button class="primary wide" bindtap="viewOrderedMeeting" disabled="{{busy}}">查看会议</button>
+  </block>
+  <form wx:elif="{{longOrder.selected.length}}" bindsubmit="createOrderedMeeting">
+    <view class="info" wx:if="{{longOrder.title}}">建会结果待核对，请先查看会议列表。重试将使用原标题和原顺序。</view>
+    <input class="field" name="title" maxlength="100" placeholder="会议标题" value="{{longOrder.title}}" disabled="{{busy || !!longOrder.title}}"/>
+    <button class="primary wide" form-type="submit" disabled="{{busy || loading}}">{{longOrder.title ? '按原请求重试建会' : '确认顺序并创建会议'}}</button>
+  </form>
+  <button wx:if="{{longOrder.title}}" class="link danger wide" bindtap="clearLongOrder" disabled="{{busy}}">清除本机建会记录</button>
+  <block wx:else>
+    <view class="small">仅列出本页已就绪的 WAV 音频，按加入顺序排列。返回将取消未提交的选择。</view>
+    <view wx:for="{{longOrder.rows}}" wx:key="id" class="line">
+      <view>{{item.name}} · {{item.size}} 字节</view>
+      <button class="link" data-id="{{item.id}}" data-action="add" bindtap="pickLongAudio" disabled="{{busy}}">加入</button>
+    </view>
+    <view wx:if="{{!longOrder.rows.length}}" class="info">本页没有可选音频。</view>
+    <view class="between">
+      <button class="link" data-delta="{{-1}}" bindtap="pageLongAudio" disabled="{{busy || !longOrder.offset}}">上一页</button>
+      <button class="link" data-delta="{{1}}" bindtap="pageLongAudio" disabled="{{busy || !longOrder.more}}">下一页</button>
+    </view>
+  </block>
+</view>

@@ -2,6 +2,16 @@
 cmake_minimum_required(VERSION 3.14)
 project(qixiaobang LANGUAGES CXX)
 
+# 可选的工作区 ATL 路径用于未将 ATL 安装到 VS 的本机内测构建。
+# 标准 VS 工具链已包含 ATL 时无需设置。
+if(DEFINED ENV{QXB_ATL_ROOT})
+  if(NOT EXISTS "$ENV{QXB_ATL_ROOT}/include/atlstr.h")
+    message(FATAL_ERROR "QXB_ATL_ROOT does not contain ATL headers")
+  endif()
+  include_directories("$ENV{QXB_ATL_ROOT}/include")
+  link_directories("$ENV{QXB_ATL_ROOT}/lib/x64")
+endif()
+
 # The name of the executable created for the application. Change this to change
 # the on-disk name of your application.
 set(BINARY_NAME "qixiaobang")

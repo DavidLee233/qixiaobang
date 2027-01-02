@@ -113,7 +113,7 @@ class MeetingAudioRepository implements MeetingAudioBackend {
       }
       throw AudioFailure(switch (e.response?.statusCode) {
         401 => '登录已失效，请重新登录后回听。',
-        403 || 404 => '当前会议原音不可访问，请检查授权或来源是否已删除。',
+        403 || 404 || 410 => '当前会议原音不可访问，请检查授权或来源是否已删除。',
         409 => '音频操作未完成，请检查文件容量及上传状态后重试。',
         _ => '音频请求未完成，请检查网络后手动重试。',
       });
@@ -154,7 +154,9 @@ class MeetingAudioRepository implements MeetingAudioBackend {
                 segmentIndex == 0 ? null : {'segment_index': segmentIndex},
             options: _options(responseType: ResponseType.bytes),
             cancelToken: cancel);
-        if (response.statusCode != 200) throw const AudioFailure('会议原音授权未确认。');
+        if (response.statusCode != 200 || response.isRedirect) {
+          throw const AudioFailure('会议原音授权未确认。');
+        }
       });
 
   @override
@@ -164,8 +166,13 @@ class MeetingAudioRepository implements MeetingAudioBackend {
             queryParameters:
                 segmentIndex == 0 ? null : {'segment_index': segmentIndex},
             options: _options(responseType: ResponseType.stream),
-            cancelToken: cancel);
+            onReceiveProgress: (received, total) {
+          if (received > WavClip.maxBytes || total > WavClip.maxBytes) {
+            cancel.cancel('原音超过回听限制');
+          }
+        }, cancelToken: cancel);
         if (response.statusCode != 200 ||
+            response.isRedirect ||
             response.data == null ||
             response.headers.value('content-type')?.split(';').first.trim() !=
                 'audio/wav') {

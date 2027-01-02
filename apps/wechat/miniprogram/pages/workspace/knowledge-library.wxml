@@ -1,0 +1,58 @@
+<block wx:if="{{view}}">
+  <form wx:if="{{view.editing}}" bindsubmit="saveKnowledge">
+    <view class="card">
+      <view class="label">知识标题</view>
+      <input class="field" name="title" value="{{view.item ? view.item.title : ''}}" maxlength="120" disabled="{{busy}}" placeholder="填写标题"/>
+      <view class="label">可见范围</view>
+      <view wx:if="{{view.item}}">{{view.item.audience}} · 第 {{view.item.version}} 版</view>
+      <radio-group wx:else name="scope">
+        <label><radio value="private" checked="{{true}}" disabled="{{busy}}"/>仅本人</label>
+        <label wx:if="{{lessonAdmin}}"><radio value="company" disabled="{{busy}}"/>企业成员</label>
+      </radio-group>
+      <view class="label">正文格式</view>
+      <radio-group name="kind">
+        <label><radio value="txt" checked="{{!view.item || view.item.kind === 'txt'}}" disabled="{{busy}}"/>纯文本</label>
+        <label><radio value="md" checked="{{view.item && view.item.kind === 'md'}}" disabled="{{busy}}"/>Markdown</label>
+      </radio-group>
+      <textarea class="field wide" style="height: 420rpx" name="content" maxlength="-1" disabled="{{busy}}" value="{{view.item ? view.item.content : ''}}" placeholder="填写正文，最多 200 KiB"/>
+      <view class="small">请仅保存有权使用的内容。刷新或离开将丢弃未保存的修改。</view>
+    </view>
+    <view class="between">
+      <button class="link" bindtap="backLibrary" disabled="{{busy}}">取消</button>
+      <button class="primary" form-type="submit" disabled="{{busy}}">保存知识</button>
+    </view>
+  </form>
+  <block wx:elif="{{view.item}}">
+    <view class="card">
+      <view class="title">{{view.item.title}}</view>
+      <view class="small">{{view.item.audience}} · 第 {{view.item.version}} 版 · {{view.item.kind}} · {{view.item.active ? '使用中' : '已停用'}}</view>
+      <text class="reading" selectable="{{true}}">{{view.item.content}}</text>
+    </view>
+    <view wx:if="{{view.item.writable}}" class="between">
+      <button wx:if="{{view.item.active}}" class="link" bindtap="editKnowledge" disabled="{{busy}}">编辑</button>
+      <button wx:if="{{view.item.active}}" class="link" bindtap="manageKnowledge" data-action="deactivate" disabled="{{busy}}">停用</button>
+      <button class="link danger" bindtap="manageKnowledge" data-action="delete" disabled="{{busy}}">删除</button>
+    </view>
+    <view wx:else class="small">企业知识仅管理员可修改。</view>
+  </block>
+  <block wx:else>
+    <form class="card" bindsubmit="searchLibrary">
+      <input class="field" name="query" value="{{view.query || ''}}" maxlength="200" disabled="{{busy}}" placeholder="搜索个人与企业知识"/>
+      <view class="between">
+        <button class="link" bindtap="editKnowledge" disabled="{{busy}}">新建知识</button>
+        <button wx:if="{{view.search}}" class="link" bindtap="reload" disabled="{{busy}}">全部</button>
+        <button class="primary" form-type="submit" disabled="{{busy}}">搜索</button>
+      </view>
+      <view class="small">检索仅展示有效材料的相关片段，最多 8 条。文档导入和扫描识别请到“文件与上传”。</view>
+    </form>
+    <view wx:if="{{!view.rows.length && !busy}}" class="empty">{{view.search ? '未找到相关片段' : '本页暂无知识'}}</view>
+    <button wx:for="{{view.rows}}" wx:key="key" class="card row wide" bindtap="openKnowledge" data-index="{{index}}" data-id="{{item.id}}" data-version="{{item.version}}" disabled="{{busy}}">
+      <view class="grow">{{item.title}}
+        <view class="small">{{item.audience}} · 第 {{item.version}} 版 · {{item.active ? '使用中' : '已停用'}}</view>
+        <view wx:if="{{view.search}}" class="small">{{item.locator}}</view>
+        <view wx:if="{{view.search}}" class="reading">{{item.text}}</view>
+      </view>
+      <image src="/assets/right.svg"/>
+    </button>
+  </block>
+</block>

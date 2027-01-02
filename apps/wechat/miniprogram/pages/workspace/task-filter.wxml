@@ -1,0 +1,4 @@
+<view class="chips">
+  <button wx:for="{{taskFilters}}" wx:key="code" class="{{taskStatus === item.code ? 'primary' : 'link'}}"
+    bindtap="filterTasks" data-status="{{item.code}}" disabled="{{busy || loading}}">{{item.label}}</button>
+</view>

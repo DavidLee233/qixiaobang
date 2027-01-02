@@ -55,6 +55,8 @@ class _Cosine:
         self.cutoff = 0.0
         self._last_input: bytes | None = None
         self._last_score = 0.0
+        self._last_squares: bytes | None = None
+        self._last_norm = 0.0
         if len(query) >= _DENSE_MIN_DIMENSIONS:
             import numpy as np
 
@@ -96,14 +98,21 @@ class _Cosine:
     def score(self, values: list[float] | array[float]) -> float:
         # 调用方已核对维数。JSON 可能混入布尔、字符串或任意精度整数；
         # 不能允许数组转换把坏数据强制变成合法浮点。混合数值沿用标量协议。
-        if len(values) < _DENSE_MIN_DIMENSIONS or (
-            not isinstance(values, array) and not all(type(x) is float for x in values)
-        ):
+        if len(values) < _DENSE_MIN_DIMENSIONS:
             vector = unit_vector(tuple(values))
             return math.fsum(a * b for a, b in zip(self.query, vector, strict=True))
 
         import numpy as np
 
+        if not isinstance(values, array):
+            # 旧库 JSON 每行可达 8192 维。由内建迭代器汇总实际类型，避免每个坐标
+            # 执行一次 Python 生成器；仅纯 float 行可直接拷入连续双精度缓冲。
+            # 不用 isinstance(float) 或 NumPy 隐式转换放行 bool、整数或数值字符串。
+            # 仅排名阶段使用临时数组，不改仓储返回值及原文认证，不跨请求缓存。
+            if set(map(type, values)) != {float}:
+                vector = unit_vector(tuple(values))
+                return math.fsum(a * b for a, b in zip(self.query, vector, strict=True))
+            values = array("d", values)
         row = np.asarray(values, dtype=np.float64)
         # max 传播 NaN；先按最大绝对值缩放，避免有限大数平方溢出。零向量
         # 与非有限缓存均不参与排名，后者仍由选缺和定期清理负责修复。
@@ -134,7 +143,19 @@ class _Cosine:
                 # 误差至多 O(n²·eps)。沿用上面的宽界；贴边时仍走两次 fsum。
                 if dot / math.sqrt(float(squares.sum())) < self.cutoff + self.negative_bound:
                     return 0.0
-            row /= math.sqrt(math.fsum(squares.tolist()))
+            # 不同符号的向量可能具有相同的平方序列。只在本次排名内、通过
+            # 原有预筛后比较全部双精度字节，命中仅复用同序 fsum 和开方结果。
+            # 即使极小值平方下溢为零，也仍用本行原有的符号与低位重算点积。
+            # 仅多留上一条精算的平方序列，不持有调用方的可变数组。
+            if self.negative_bound is None:
+                norm = math.sqrt(math.fsum(squares.tolist()))
+            else:
+                squared = squares.tobytes()
+                if squared != self._last_squares:
+                    self._last_norm = math.sqrt(math.fsum(squares.tolist()))
+                    self._last_squares = squared
+                norm = self._last_norm
+            row /= norm
             score = math.fsum((self.dense * row).tolist())
             if previous is not None:
                 self._last_input, self._last_score = previous, score

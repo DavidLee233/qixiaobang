@@ -1,0 +1,97 @@
+<form wx:if="{{memoryDraft}}" class="review" bindsubmit="saveMemory">
+  <view class="card">
+    <view class="title">{{detail ? '编辑记忆' : '新增个人记忆'}}</view>
+    <view class="label">分类</view>
+    <picker name="category" range="{{memoryLabels}}" value="{{memoryDraft.index}}" bindchange="pickMemoryCategory" disabled="{{busy}}">
+      <view class="field between">{{memoryLabels[memoryDraft.index]}}<image src="/assets/right.svg"/></view>
+    </picker>
+    <view class="label">名称</view>
+    <input class="field" id="memoryKey" name="key" value="{{memoryDraft.key}}" maxlength="200" placeholder="例如：回款方式" disabled="{{busy}}" adjust-position="{{false}}" bindfocus="keyboardChange" bindkeyboardheightchange="keyboardChange" bindblur="blur"/>
+    <view class="label">内容</view>
+    <textarea class="field" id="memoryValue" name="value" value="{{memoryDraft.value}}" maxlength="10000" placeholder="请填写本人确认的事实或偏好" disabled="{{busy}}" adjust-position="{{false}}" bindfocus="keyboardChange" bindkeyboardheightchange="keyboardChange" bindblur="blur"/>
+    <view class="label">有效期（选填）</view>
+    <input class="field" id="memoryUntil" name="until" value="{{memoryDraft.valid_until || ''}}" maxlength="60" placeholder="年-月-日，如 2028-12-31" disabled="{{busy}}" adjust-position="{{false}}" bindfocus="keyboardChange" bindkeyboardheightchange="keyboardChange" bindblur="blur"/>
+    <view class="small">新日期包含北京时间当天。原时间可保留，复盘经验不能清空已有期限。</view>
+    <button class="primary wide" form-type="submit" disabled="{{busy}}">保存记忆</button>
+    <button class="link wide" bindtap="cancelMemory" disabled="{{busy}}">取消编辑</button>
+  </view>
+</form>
+<block wx:elif="{{view && detail === 'memoryCandidates'}}">
+  <view class="info">请逐条对照原文和提取结果。确认后才会新增个人记忆，拒绝会保留来源。</view>
+  <view wx:if="{{view.modelEnabled}}" class="small">授权模型提取会发送该条原文，可能消耗帮豆。结果仍需确认。</view>
+  <view wx:if="{{!view.rows.length}}" class="empty">本页暂无候选</view>
+  <view wx:for="{{view.rows}}" wx:key="id" class="card review">
+    <view class="small">{{item.state}} · 版本 {{item.version}}</view>
+    <text selectable="{{true}}" class="small">候选编号 {{item.id}}</text>
+    <button wx:if="{{item.canExtract}}" class="link" data-id="{{item.id}}" data-version="{{item.version}}" data-run="0" bindtap="extractMemoryModel" disabled="{{busy || loading}}">授权模型提取</button>
+    <view wx:if="{{item.run || item.uncertain}}" class="line">
+      <view wx:if="{{item.uncertain}}" class="info alert">请求结果未确认，请查询原提取任务，不会重复发送。</view>
+      <view wx:if="{{item.run}}" class="small">{{item.run.state}} · {{item.run.usageState}}</view>
+      <button class="link" bindtap="checkMemoryModel" data-id="{{item.id}}" data-version="{{item.version}}" data-run="{{item.run ? item.run.version : 0}}" disabled="{{busy || loading}}">查询提取状态</button>
+      <view wx:if="{{item.run}}" class="between">
+        <button class="link" bindtap="viewMemoryUsage" data-id="{{item.id}}" data-version="{{item.version}}" data-run="{{item.run.version}}" disabled="{{busy || loading}}">查看提取用量</button>
+        <button wx:if="{{item.run.canCancel}}" class="link danger" bindtap="cancelMemoryModel" data-id="{{item.id}}" data-version="{{item.version}}" data-run="{{item.run.version}}" disabled="{{busy || loading}}">停止提取</button>
+      </view>
+      <block wx:if="{{item.usage}}">
+        <view wx:if="{{!item.usage.length}}" class="small">尚无预留或计量记录</view>
+        <view wx:for="{{item.usage}}" wx:for-item="charge" wx:key="id" class="small">
+          <view>{{charge.day}}（UTC）· {{charge.state}}</view>
+          <view>输入 {{charge.input}} · 输出 {{charge.output}}（Token）</view>
+          <view>预留 {{charge.reserved}} 帮豆 · 结算帮豆 {{charge.settled}}</view>
+        </view>
+      </block>
+    </view>
+    <block wx:if="{{item.pending && item.title}}">
+      <view class="label">原文摘录</view>
+      <text selectable="{{true}}" class="reading">{{item.excerpt}}</text>
+      <view class="label">{{item.category}} · {{item.title}}</view>
+      <view class="reading">{{item.body}}</view>
+      <view wx:if="{{item.until}}" class="small">有效至 {{item.until}}</view>
+      <view wx:if="{{item.conflict}}" class="info alert">存在同名记忆，请先核对已有内容。</view>
+    </block>
+    <view wx:if="{{item.pending}}" class="between">
+      <button class="link danger" data-id="{{item.id}}" data-version="{{item.version}}" data-action="reject" bindtap="decideMemory" disabled="{{busy || loading}}">拒绝</button>
+      <button wx:if="{{item.title && !item.conflict}}" class="primary" data-id="{{item.id}}" data-version="{{item.version}}" data-action="confirm" bindtap="decideMemory" disabled="{{busy || loading}}">确认加入</button>
+    </view>
+  </view>
+</block>
+<view wx:elif="{{view && detail === 'item'}}" class="card review">
+  <view class="heading">{{view.item.title}}</view>
+  <view class="small">{{view.item.meta}} · {{view.item.source}} · 版本 {{view.item.version || '未知'}}</view>
+  <view class="small">有效期：{{view.item.until || '长期'}}</view>
+  <text selectable="{{true}}" class="reading">{{view.rows[0].body}}</text>
+  <button wx:if="{{view.item.review_id}}" class="link" bindtap="openMemoryReview" disabled="{{busy || loading}}">查看出处 · 经营复盘</button>
+  <block wx:if="{{view.item.writable}}">
+    <button class="primary wide" bindtap="editMemory" disabled="{{busy || loading}}">编辑记忆</button>
+    <view class="between">
+      <button class="link" data-action="toggle" bindtap="actMemory" disabled="{{busy || loading}}">{{view.item.active ? '停用' : '启用'}}</button>
+      <button class="link danger" data-action="delete" bindtap="actMemory" disabled="{{busy || loading}}">删除记忆</button>
+    </view>
+  </block>
+  <view wx:else class="info">记录信息不完整，仅可查阅，请刷新核对。</view>
+</view>
+<block wx:elif="{{!detail}}">
+  <view class="between">
+    <button class="link" bindtap="openMemoryCandidates" disabled="{{busy || loading || !view}}">记忆候选</button>
+    <button class="primary" bindtap="editMemory" disabled="{{busy || loading || !view}}">新增记忆</button>
+  </view>
+  <form wx:for="{{formKeys}}" wx:key="*this" bindsubmit="filterMemories">
+    <view class="card">
+      <picker name="category" range="{{memoryFilters}}" value="{{memorySelection === null ? memoryFilter.category : memorySelection}}" bindchange="pickMemoryCategory" disabled="{{busy || loading}}">
+        <view class="field between">{{memoryFilters[memorySelection === null ? memoryFilter.category : memorySelection]}}<image src="/assets/right.svg"/></view>
+      </picker>
+      <input class="field" name="query" value="{{memoryFilter.query}}" maxlength="200" placeholder="搜索名称或内容" disabled="{{busy || loading}}"/>
+      <view class="between">
+        <button class="link" data-reset="yes" bindtap="filterMemories" disabled="{{busy || loading}}">重置</button>
+        <button class="link" form-type="submit" disabled="{{busy || loading}}">搜索</button>
+      </view>
+    </view>
+  </form>
+  <block wx:if="{{view}}">
+    <view class="small">筛选共 {{view.total}} 条<text wx:if="{{view.activeCount >= 0}}"> · 本页激活 {{view.activeCount}} 条</text></view>
+    <view wx:if="{{!view.rows.length}}" class="empty">本页暂无个人记忆</view>
+    <button wx:for="{{view.rows}}" wx:key="id" class="card row" data-index="{{index}}" bindtap="openItem">
+      <view class="grow">{{item.title}}<view class="small">{{item.meta}}</view></view><image src="/assets/right.svg"/>
+    </button>
+  </block>
+</block>

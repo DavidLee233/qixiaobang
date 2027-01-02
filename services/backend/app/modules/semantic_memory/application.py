@@ -33,6 +33,20 @@ RERANK = "memory_rerank"
 
 
 @dataclass(frozen=True)
+class SendPermit:
+    """仅携带本次许可的两个时间边界，不持有会话、供应商凭据或原始记忆。"""
+
+    day: str
+    deadline: datetime
+
+    def valid_at(self, instant: datetime) -> bool:
+        # 数据库无时区的旧值按 UTC 处理，不能随宿主的本地日期换日。
+        current = instant.astimezone(UTC) if instant.tzinfo else instant.replace(tzinfo=UTC)
+        deadline = self.deadline if self.deadline.tzinfo else self.deadline.replace(tzinfo=UTC)
+        return current < deadline and current.date().isoformat() == self.day
+
+
+@dataclass(frozen=True)
 class Work:
     """一次请求内的授权正文，禁止序列化、日志和队列传输。"""
 
@@ -230,12 +244,17 @@ class Recall:
         self.accounting.reserve_custom(charge)
         return charge
 
-    def authorize(self, work: Work, charge: CustomWork, guard: Callable[[Session], bool]) -> bool:
+    def authorize(
+        self, work: Work, charge: CustomWork, guard: Callable[[Session], bool]
+    ) -> SendPermit | None:
+        """在同一事务内绑定持久化原日及父租约；嵌入和重排各取自己的许可。"""
         self.check_charge(work, charge)
         if not self.current(work, guard):
-            return False
+            return None
         self.accounting.authorize_custom(charge)
-        return True
+        row = self.store.get(work.id)
+        assert row is not None
+        return SendPermit(self.accounting.charge(charge).quota_day, row.lease_until)
 
     def complete(
         self,

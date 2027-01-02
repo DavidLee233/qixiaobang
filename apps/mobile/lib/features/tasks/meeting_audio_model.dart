@@ -40,6 +40,7 @@ class MeetingAudioModel extends ChangeNotifier {
       this.draftScope})
       : draftReady = draftScope == null || taskId != null;
   bool get remote => taskId != null;
+  bool get awaitingMicrophone => _starting;
   bool get persistentDraft => draftScope != null && !remote;
   RecordingDraftDevice get _draftDevice {
     final selected = device;
@@ -392,6 +393,11 @@ class MeetingAudioModel extends ChangeNotifier {
         _loaded = true;
       }
       durationMs = selected.durationMs;
+      // Web 下载可能在原件被删除后才完成。播放前复核同一分段，再开始定时复核。
+      if (kIsWeb && remote) {
+        await backend.authorize(taskId!);
+        if (!_current(generation)) return;
+      }
       if (positionMs >= durationMs) positionMs = 0;
       await device.seek(positionMs);
       if (!_current(generation)) {
@@ -497,7 +503,8 @@ class MeetingAudioModel extends ChangeNotifier {
         if (!_current(generation)) return;
         durationMs = state.durationMs.clamp(0, recordingLimitMs);
         // 短语音预留轮询收尾时间；真实帧长仍在 stop/upload/服务端独立核对。
-        final stopAt = recordingLimitMs == 60000 ? 59000 : recordingLimitMs;
+        final stopAt =
+            !kIsWeb && recordingLimitMs == 60000 ? 59000 : recordingLimitMs;
         recordingPaused = state.paused;
         if ((!state.recording && !state.paused) ||
             state.interrupted ||

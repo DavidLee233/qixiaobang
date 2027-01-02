@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../core/api.dart';
+import '../../core/meeting_audio.dart';
 import '../../core/resource.dart';
 import '../tasks/meeting_audio_page.dart';
 import '../tasks/task_usage_page.dart';
@@ -94,11 +95,13 @@ class _VoiceInputState extends State<VoiceInputPage> {
                 ? '录音最多 60 秒。先试听并上传，再单独确认转写；核对编辑后只返回“${widget.targetLabel}”，不自动保存或发布档案。拒绝麦克风权限仍可返回打字。'
                 : '录音最多 60 秒。先试听并上传，再单独确认转写；结果可编辑，只回填问题输入框，不自动发送。拒绝麦克风权限仍可返回打字。'),
             const SizedBox(height: 16),
-            if (model.source == null)
+            if (!microphoneSupported)
+              const Text('浏览器无法安全录音，请返回手动填写。已有转写仍可在此核对。'),
+            if (model.source == null && audioDraftsSupported)
               FilledButton.icon(
                   onPressed: model.canRecord ? record : null,
                   icon: const Icon(Icons.mic_none),
-                  label: const Text('录制并选择短语音')),
+                  label: Text(microphoneSupported ? '录制并选择短语音' : '检查本机语音草稿')),
             if (model.hasRecovery) ...[
               Text(model.recoveryReady
                   ? '本机保留了一条转写恢复记录。查询原任务后核对结果，不会自动重新提交。'

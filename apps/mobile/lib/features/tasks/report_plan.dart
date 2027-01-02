@@ -94,7 +94,9 @@ class TaskSessionRepository extends Repository {
   final String _endpoint;
   bool _invalidated = false;
 
-  TaskSessionRepository(this.delegate)
+  final String expiredMessage;
+  TaskSessionRepository(this.delegate,
+      {this.expiredMessage = '账号或服务地址已变化，请重新打开任务页面。'})
       : _token = delegate.api.token,
         _identity = delegate.api.recordingIdentity,
         _endpoint = delegate.api.dio.options.baseUrl,
@@ -110,7 +112,7 @@ class TaskSessionRepository extends Repository {
   }
 
   void _check() {
-    if (!active) throw ApiFailure('账号或服务地址已变化，请重新打开任务页面。');
+    if (!active) throw ApiFailure(expiredMessage);
   }
 
   @override

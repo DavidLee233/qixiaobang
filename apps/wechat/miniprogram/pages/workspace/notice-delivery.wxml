@@ -1,0 +1,12 @@
+<block wx:if="{{view}}">
+  <view class="info">通道受理不代表设备收件。收件和打开时间由客户端上报，均不会改变站内已读状态。时间为本机时间。</view>
+  <view wx:if="{{!view.rows.length}}" class="empty">暂无投递记录</view>
+  <view wx:for="{{view.rows}}" wx:key="id" class="card list">
+    <view class="between"><text class="label">{{item.state}}</text><text class="small">设备尾号 {{item.device}}</text></view>
+    <view class="small">已尝试 {{item.attempts}} 次</view>
+    <view wx:if="{{item.next}}">下次尝试 · {{item.next}}</view>
+    <view wx:if="{{item.accepted}}">通道受理 · {{item.accepted}}</view>
+    <view>设备收件 · {{item.received || '暂无回执'}}</view>
+    <view>用户打开 · {{item.opened || '暂无回执'}}</view>
+  </view>
+</block>

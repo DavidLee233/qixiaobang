@@ -3,8 +3,9 @@
 const { errorText } = require('../../api')
 const { randomHex } = require('../../device')
 const { outcomes, matterList, readMatter, decision, decide } = require('../../matters')
+const { emptyAuthor, authorHandlers, resetAuthor, editorFields } = require('./matter-author')
 
-const emptyDecision = { outcome: '', selected_option_id: '', decisionError: '' }
+const emptyDecision = { outcome: '', selected_option_id: '', decisionError: '', privateSource: null, ...emptyAuthor }
 const emptyMatters = {
   ...emptyDecision, matterSource: null, matterReturn: null, snapshotVersion: 0
 }
@@ -12,7 +13,7 @@ const isMatter = detail => ['matters', 'matter', 'snapshot'].includes(detail)
 const canEdit = page => {
   const { signedIn, busy, loading, covered, detail, view } = page.data
   return signedIn && !busy && !loading && !covered && !page.hiddenPage &&
-    detail === 'matter' && view && view.status === 'pending' && view.can_decide
+    detail === 'matter' && view && view.status === 'pending' && view.can_decide && !page.data.authorRetry
 }
 
 function readMatters(api, state) {
@@ -28,6 +29,7 @@ function route(state) {
 
 function backMatter(page) {
   const state = page.data
+  if (!state.authorRetry && (state.authorDraft || state.approverRows)) return page.cancelCard()
   if (state.detail === 'snapshot') {
     return page.navigate({ ...route(state), detail: 'matter', title: '决策卡' })
   }
@@ -84,7 +86,10 @@ async function sendDecision(page, view, body, revision) {
 }
 
 const matterActions = {
+  inspectSource: require('./matter-sources').inspectSource,
+  ...authorHandlers,
   clearMatterInput() {
+    resetAuthor(this)
     this.matterAttempt = null
     this.matterPrompt = null
   },
@@ -92,19 +97,20 @@ const matterActions = {
     const { detail, tab, itemId, title, number, listNumber, view } = this.data
     let matterSource = null
     if (detail === 'intelligence' && view && this.api.isAdmin()) {
-      matterSource = view.source
-      if (!matterSource || matterSource.kind !== 'intelligence') return
+      if (!view.source || view.source.kind !== 'intelligence') return
+      matterSource = { ...view.source, version: view.sourceVersion || 0 }
     } else if (detail === 'item' && view) {
-      const row = view.rows[event.currentTarget.dataset.index]
-      matterSource = tab === 0 ? row && row.source : view.source
-      if (!matterSource) return
+      const row = tab === 0 ? view.rows[event.currentTarget.dataset.index] : view
+      if (!row || !row.source) return
+      matterSource = { ...row.source, version: row.sourceVersion || 0 }
     } else if (detail || tab !== 0) return
     return this.navigate({ detail: 'matters', title: '经营事项', matterSource,
-      matterReturn: { detail, itemId, title, number, listNumber, dashboardReturn: this.data.dashboardReturn } })
+      matterReturn: { detail, itemId, title, number, listNumber, onlyUnread: this.data.onlyUnread,
+        dashboardReturn: this.data.dashboardReturn } })
   },
   openMatter(event) {
     const state = this.data
-    if (state.detail !== 'matters' || !state.view) return
+    if (state.detail !== 'matters' || !state.view || state.authorDraft) return
     const row = state.view.rows[event.currentTarget.dataset.index]
     if (!row) return
     return this.navigate({ ...route(state), detail: 'matter', title: '决策卡',
@@ -112,7 +118,7 @@ const matterActions = {
   },
   openVersion(event) {
     const state = this.data
-    if (state.detail !== 'matter' || !state.view) return
+    if (state.detail !== 'matter' || !state.view || state.authorDraft) return
     const entry = state.view.history[event.currentTarget.dataset.index]
     if (!entry) return
     return this.navigate({ ...route(state), detail: 'snapshot', title: '版本记录', snapshotVersion: entry.version })
@@ -164,4 +170,4 @@ const matterActions = {
   }
 }
 
-module.exports = { matterActions, emptyMatters, emptyDecision, outcomes, isMatter, readMatters, backMatter }
+module.exports = { matterActions, emptyMatters, emptyDecision, outcomes, isMatter, readMatters, backMatter, editorFields }

@@ -1,0 +1,34 @@
+<view wx:if="{{meetingText}}" class="line">
+  <view class="title">私人文字副本 · 含逐字稿</view>
+  <text selectable="{{true}}" class="reading">{{meetingText.content}}</text>
+  <view class="between">
+    <button class="link" bindtap="turnMeetingText" data-step="-1" disabled="{{busy || meetingText.page === 1}}">上一页</button>
+    <text>{{meetingText.page}} / {{meetingText.pages}}</text>
+    <button class="link" bindtap="turnMeetingText" data-step="1" disabled="{{busy || meetingText.page === meetingText.pages}}">下一页</button>
+  </view>
+  <view class="between">
+    <button class="link" bindtap="closeMeetingText" disabled="{{busy}}">关闭</button>
+    <button class="primary" bindtap="sendMeetingText" disabled="{{busy}}">发送完整 TXT</button>
+  </view>
+</view>
+<button wx:elif="{{!meetingPdf}}" class="link wide" bindtap="previewMeetingPdf" disabled="{{busy || loading}}"
+  data-id="{{itemId}}" data-version="{{view.item.version}}">预览并导出会议 PDF</button>
+<view wx:else class="line">
+  <view class="between">
+    <view class="title">会议 PDF · 版本 {{view.item.version}}</view>
+    <button class="link" bindtap="closeMeetingPdf" disabled="{{busy}}">关闭</button>
+  </view>
+  <view class="between">
+    <text>包含逐字稿</text>
+    <switch checked="{{meetingPdf.include}}" bindchange="selectPdfTranscript" disabled="{{busy || loading}}"
+      data-id="{{itemId}}" data-version="{{view.item.version}}"/>
+  </view>
+  <view class="small">请核对 AI 生成内容。仅导出以下预览，不含原音，不会生成公开链接。</view>
+  <text wx:if="{{meetingPdf.content}}" selectable="{{true}}" class="reading">{{meetingPdf.content}}</text>
+  <view class="between">
+    <button class="link" bindtap="previewMeetingPdf" data-id="{{itemId}}" data-version="{{view.item.version}}" disabled="{{busy || loading}}">重新预览</button>
+    <button wx:if="{{meetingPdf.content}}" class="primary" bindtap="exportMeetingPdf" data-id="{{itemId}}"
+      data-version="{{view.item.version}}" disabled="{{busy || loading}}">导出 PDF</button>
+  </view>
+</view>
+<button wx:if="{{!meetingText && !meetingPdf}}" class="link wide" bindtap="previewMeetingText" disabled="{{busy || loading}}">预览文字副本（含逐字稿）</button>

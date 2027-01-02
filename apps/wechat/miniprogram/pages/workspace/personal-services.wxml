@@ -1,0 +1,38 @@
+<block wx:if="{{view && detail === 'diagnostics'}}">
+  <view wx:if="{{view.receipt}}" class="card">
+    <view class="title">已接收</view>
+    <text selectable="{{true}}" class="reading">回执编号：{{view.receipt}}</text>
+    <button class="link" bindtap="describeDiagnostic" disabled="{{busy}}">带回执填写反馈</button>
+  </view>
+  <block wx:else>
+    <view class="info">仅提交本次登录最近 20 条技术事件，包含事件类型、状态码或耗时。不会上传对话、文件及账号信息。</view>
+    <view class="card">
+      <view class="title">诊断预览 · {{view.rows.length}} 条</view>
+      <view wx:for="{{view.rows}}" wx:key="index" class="between line">
+        <text>{{item.label}} {{item.code}}</text><text class="small">{{item.time}}</text>
+      </view>
+    </view>
+    <view class="between">
+      <button class="link" disabled="{{busy}}" bindtap="back">取消</button>
+      <button class="primary" disabled="{{busy || !view.rows.length}}" bindtap="submitDiagnostics">确认提交</button>
+    </view>
+  </block>
+</block>
+<block wx:elif="{{view && detail === 'referrals'}}">
+  <view class="card">
+    <view class="label">我的推荐码 · 长按复制</view>
+    <text class="reading" selectable="{{true}}">{{view.code}}</text>
+    <view class="title">累计推荐 {{view.count}} 人 · {{view.reward}} 帮豆</view>
+  </view>
+  <view wx:if="{{view.bound}}" class="info">已绑定推荐人</view>
+  <form wx:else class="card" bindsubmit="bindReferral">
+    <input class="field" name="code" maxlength="36" placeholder="填写他人的推荐码" disabled="{{busy}}"/>
+    <button class="primary wide" form-type="submit" disabled="{{busy}}">绑定推荐人</button>
+  </form>
+  <view class="label">近 30 天奖励</view>
+  <view wx:if="{{!view.rows.length}}" class="empty">暂无推荐记录</view>
+  <view wx:for="{{view.rows}}" wx:key="id" class="card between"><text>{{item.date}}</text><text>{{item.reward}} 帮豆</text></view>
+</block>
+<block wx:elif="{{view && detail === 'billing'}}">
+  <include src="billing.wxml"/>
+</block>

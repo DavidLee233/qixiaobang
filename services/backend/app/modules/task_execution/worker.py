@@ -6,17 +6,18 @@ prepare/authorize/finalize 各用新的短 Session；外部调用时没有活动
 """
 
 from collections.abc import Callable, Mapping
-from datetime import datetime
+from datetime import UTC, datetime
 
 from sqlalchemy.orm import Session
 
 from app.core import Principal
+from app.modules.task_usage.policy import MANAGED_PROVIDER
 from app.operations import context
 from app.providers.common import ProviderError
 from .domain import ExecutionError, ObservedFailure, RejectedBeforeExecution, Work, now
 from .handlers import Providers, prepare_call
 from .ports import TaskAccess, Accounting
-from .public import TaskExecution
+from .public import TaskExecution, accounting_for
 
 
 def process_task(
@@ -44,8 +45,6 @@ def process_task(
 
     def available(key: str, stage: str) -> bool:
         if resolve_provider is not None:
-            from app.modules.task_usage.policy import MANAGED_PROVIDER
-
             return key == MANAGED_PROVIDER and stage in {"report", "transcribe", "minutes", "intelligence"}
         client = providers.get(key)
         return client is not None and client.supports(stage)
@@ -67,13 +66,23 @@ def process_task(
         with session_factory() as session, session.begin():
             service(session).finalize(work, error="invalid_request")
         return True
+    quota_day = None
     with session_factory() as session, session.begin():
-        authorized = service(session).authorize(work)
-    if not authorized:
-        return True
-    # 许可提交也可能因锁或调度挂起而跨过截止点。过期后绝不再发起调用；由于
-    # 许可已提交，沿原租约走保守核对，不能把它当作许可前的确定失败再次排队。
-    if work.lease_until is not None and clock() >= work.lease_until:
+        if not service(session).authorize(work):
+            return True
+        if work.provider_key == MANAGED_PROVIDER:
+            # 仍持本人锁，按本次租约、任务和阶段读取已获许可的原预留日。不能
+            # 从领取时间或提交时间推算：锁等待可能跨日，续跑还可能复用早先预留。
+            # 只带日期出事务；查询失败让本次许可整体回滚，不能降级为未受管调用。
+            quota_day = accounting_for(session, actor).charge(work).quota_day
+    # 许可写入到真正出站之间可能跨过租约截止点或 UTC 零点。两项共用一次
+    # 采样，无时区的旧注入时钟按 UTC 解读，不使用主机日期。无预留的任务只验
+    # 租约。已提交许可统一按未知收口，保留原日待核账，不能释放后自动重发。
+    instant = clock()
+    utc = instant.astimezone(UTC) if instant.tzinfo is not None else instant
+    if (work.lease_until is not None and instant >= work.lease_until) or (
+        quota_day is not None and utc.date().isoformat() != quota_day
+    ):
         with session_factory() as session, session.begin():
             service(session).finalize(work, error="unknown")
         return True

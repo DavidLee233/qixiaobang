@@ -34,6 +34,15 @@ class ChatRun {
 
   bool get canCancel =>
       status == 'blocked' || status == 'queued' || status == 'running';
+  bool get receiving =>
+      const {'queued', 'running', 'stopping'}.contains(status);
+
+  ChatRun withoutContent() => ChatRun({
+        'id': id,
+        'version': version,
+        'status': status,
+        'error_code': errorCode,
+      });
 
   /// 错误码只映射本地安全文案，不显示供应商原始异常或凭据。
   /// 未识别原因也保留任务编号供核对，不据此补发或推断零用量。
@@ -134,7 +143,7 @@ class _PendingScope {
 
 /// 负责发送意图、幂等恢复和任务状态；View 只呈现并转发用户操作。
 /// 服务端原子保存用户消息与任务，本模型绝不先调用旧 messages 写接口。
-/// 无定时器、后台重试或生成补偿：所有写入均来自明确点击。
+/// 只有 Web 前台接收允许有界只读重连，所有写入均来自明确点击。
 class ChatRunModel extends ChangeNotifier {
   final Repository repository;
   final String conversationId;
@@ -175,14 +184,36 @@ class ChatRunModel extends ChangeNotifier {
   ChatSourceSettings _sourceSettings = const ChatSourceSettings();
   ChatSourceSettings get sourceSettings =>
       sessionActive ? _sourceSettings : const ChatSourceSettings();
-  String? error;
+  // 中断属于具体任务。其他任务的正常回执不能清除此提示；
+  // 反过来，续读成功也不能覆盖新提交失败或表单校验提示。
+  final _interrupted = <String>{};
+  String? _operationError;
+  String? get error => _operationError ??
+      (_interrupted.isEmpty ? null : '实时接收中断，请刷新此任务或继续接收；不会重新生成。');
+  set error(String? value) => _operationError = value;
   bool busy = false, ready = false, _closed = false;
   bool streamingAvailable = false;
   bool semanticAvailable = false;
   final _receivers = <String, CancelToken>{};
-  ChatRunModel(this.repository, this.conversationId) {
+  final bool reconnect;
+  ChatRunModel(this.repository, this.conversationId,
+      {this.reconnect = kIsWeb}) {
     // 立即捕获所属会话，避免首次访问推迟到退出登录之后。
     _scope;
+    repository.api.sessionChanges?.addListener(_sessionChanged);
+  }
+
+  void _sessionChanged() {
+    if (sessionActive) return;
+    _stopAll();
+    _signal();
+  }
+
+  void _stopAll() {
+    for (final receiver in _receivers.values) {
+      receiver.cancel();
+    }
+    _receivers.clear();
   }
 
   /// 页面后续读取消息前也核对会话边界，避免旧登录的回调继续查询。
@@ -219,44 +250,68 @@ class ChatRunModel extends ChangeNotifier {
     if (!streamingAvailable ||
         !sessionActive ||
         _receivers.containsKey(run.id) ||
-        !{'queued', 'running', 'stopping'}.contains(run.status)) {
+        !run.receiving) {
       return;
     }
-    final cancel = CancelToken();
+    var cancel = CancelToken();
     _receivers[run.id] = cancel;
+    bool current() => sessionActive && identical(_receivers[run.id], cancel);
     try {
-      await for (final value
-          in repository.api.watchChat(run.id, run.version, cancel)) {
-        if (!sessionActive) return;
-        _accept(value);
-        _signal();
-      }
-      if (sessionActive && !cancel.isCancelled) {
-        _accept(await repository.get('/chat-runs/${run.id}'));
+      // 一轮最多四次 GET（包括服务端正常的 20 秒封口）；手动继续从最新版本开始。
+      // 每次请求独立取消，退避期间仍保留槽位，重复点击不会创建并行连接。
+      for (var attempt = 0; current(); attempt++) {
+        final latest = _find(run.id) ?? run;
+        if (!latest.receiving) return;
+        try {
+          await for (final value
+              in repository.api.watchChat(run.id, latest.version, cancel)) {
+            if (!current() || cancel.isCancelled) return;
+            final old = _find(run.id);
+            // SSE 是累计快照，不追加字符串。同版本重放不能恢复已被抑制的内容，
+            // 但资料撤权可在不加版本时清空正文、来源或授权状态，必须允许覆盖。
+            if (reconnect &&
+                old != null &&
+                (value['version'] < old.version ||
+                    (value['version'] == old.version &&
+                        value['answer'] != null))) {
+              continue;
+            }
+            _accept(value);
+            _signal();
+          }
+        } on ChatStreamDisconnected {
+          if (!reconnect || attempt >= 3) rethrow;
+        }
+        if (!current() || cancel.isCancelled) return;
+        if (!reconnect) {
+          _accept(await repository.get('/chat-runs/${run.id}'));
+          return;
+        }
+        if (_find(run.id)?.receiving != true) return;
+        if (attempt >= 3) throw ChatStreamDisconnected();
+        cancel.cancel();
+        await Future<void>.delayed(Duration(milliseconds: 300 << attempt));
+        if (!current()) return;
+        _receivers[run.id] = cancel = CancelToken();
       }
     } catch (_) {
-      if (sessionActive && !cancel.isCancelled) {
-        // 接收失败不能留下旧授权的临时正文；手动刷新可恢复有效版本。
-        runs = [
-          for (final item in runs)
-            if (item.id == run.id)
-              ChatRun({
-                'id': item.id,
-                'status': item.status,
-                'version': item.version,
-                'answer': null,
-                'error_code': item.errorCode
-              })
-            else
-              item
-        ];
-        error = '实时接收中断，请刷新此任务或继续接收；不会重新生成。';
+      if (current() && !cancel.isCancelled) {
+        _hide(run.id);
+        _interrupted.add(run.id);
       }
     } finally {
       cancel.cancel();
-      _receivers.remove(run.id);
+      if (identical(_receivers[run.id], cancel)) _receivers.remove(run.id);
       _signal();
     }
+  }
+
+  ChatRun? _find(String id) => runs.where((item) => item.id == id).firstOrNull;
+
+  void _hide(String id) {
+    runs = [
+      for (final item in runs) item.id == id ? item.withoutContent() : item
+    ];
   }
 
   void _signal() {
@@ -283,11 +338,19 @@ class ChatRunModel extends ChangeNotifier {
 
   Future<ChatSourceDocumentsPage?> loadSourceDocuments(int offset) async {
     if (!sourceSettings.document) return null;
-    final data = await repository.get('/files', {
-      'kind': 'ready',
-      'offset': offset,
-      'limit': documentPageSize,
-    });
+    final dynamic data;
+    try {
+      data = await repository.get('/files', {
+        'kind': 'ready',
+        'offset': offset,
+        'limit': documentPageSize,
+      });
+    } on ApiFailure {
+      // 仓储在换号后会拒收旧请求。选择器已失效时忽略迟到回执，
+      // 当前会话的网络、权限及格式错误仍需展示给用户。
+      if (!sessionActive || !repository.sessionValid) return null;
+      rethrow;
+    }
     if (!sourceSettings.document) return null;
     if (data is! List && (data is! Map || data['items'] is! List)) {
       throw ApiFailure('文件列表响应格式不正确');
@@ -304,9 +367,16 @@ class ChatRunModel extends ChangeNotifier {
 
   void _accept(dynamic data) {
     if (!sessionActive) return;
-    final run = ChatRun(Map<String, dynamic>.from(data as Map));
-    final old = runs.where((r) => r.id == run.id).firstOrNull;
+    var run = ChatRun(Map<String, dynamic>.from(data as Map));
+    final old = _find(run.id);
     if (old != null && old.version > run.version) return;
+    _interrupted.remove(run.id);
+    if (reconnect &&
+        (run.status == 'stopping' ||
+            run.status == 'cancelled' ||
+            run.errorCode == 'source_or_consent_unavailable')) {
+      run = run.withoutContent();
+    }
     runs = [
       for (final r in runs)
         if (r.id != run.id) r,
@@ -404,6 +474,12 @@ class ChatRunModel extends ChangeNotifier {
   Future<void> cancel(ChatRun run) async {
     if (!run.canCancel) return;
     await _perform(() async {
+      if (reconnect) {
+        // 停止接收先撤销本页读取权，不能等停止回执期间再接收迟到的正文。
+        _receivers.remove(run.id)?.cancel();
+        _hide(run.id);
+        _signal();
+      }
       _accept(
           await repository.write('POST', '/chat-runs/${run.id}/cancel', {}));
     });
@@ -433,10 +509,8 @@ class ChatRunModel extends ChangeNotifier {
   @override
   void dispose() {
     _closed = true;
-    for (final receiver in _receivers.values) {
-      receiver.cancel();
-    }
-    _receivers.clear();
+    repository.api.sessionChanges?.removeListener(_sessionChanged);
+    _stopAll();
     super.dispose();
   }
 }

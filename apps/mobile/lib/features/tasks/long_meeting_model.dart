@@ -42,7 +42,8 @@ class LongMeetingModel extends ChangeNotifier {
     _queue = LongMeetingUpload(
         device: device,
         backend: backend,
-        lease: uploadLease ?? NativeLongUploadLease(),
+        lease: uploadLease ??
+            (kIsWeb ? ForegroundUploadLease() : NativeLongUploadLease()),
         current: () => status,
         valid: () => active,
         changed: _signal);
@@ -71,6 +72,7 @@ class LongMeetingModel extends ChangeNotifier {
   // _run 的结束通知早于 importAudio 的 finally；此时仍不可重入，
   // 否则上一轮收尾会清掉新选择器的导入标志，导致切后台时被误取消。
   bool get canImport =>
+      !kIsWeb &&
       device is LongMeetingImportDevice &&
       !_importing &&
       canStart &&
@@ -387,6 +389,10 @@ class LongMeetingModel extends ChangeNotifier {
 
   Future<void> suspend({bool background = false, bool detached = false}) async {
     if (!active) return;
+    if (kIsWeb) {
+      unawaited(_queue.stop('已离开前台，自动上传已关闭。'));
+      if (!detached && _stopping) return;
+    }
     await _pausePreview();
     // 系统文件选择器会让页面收到 inactive/paused；它持有的本次选择
     // 仍有效。仅销毁或身份变化取消导入，不能把选择器当成离页录音。

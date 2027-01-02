@@ -20,8 +20,10 @@ class WorkspaceFrame extends StatelessWidget {
   final int index;
   final ValueChanged<int> select;
   final Widget content;
+  final bool browser;
   const WorkspaceFrame(
       {super.key,
+      this.browser = kIsWeb,
       required this.index,
       required this.select,
       required this.content});
@@ -37,21 +39,62 @@ class WorkspaceFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!nativeDesktop) {
+    if (!browser && !nativeDesktop) {
       return Scaffold(body: content, bottomNavigationBar: bottom);
     }
     final decision = desktopDecision(content);
     if (decision == null) return _desktop(context);
     return DesktopWorkspace(
         repository: decision.repository,
+        browser: browser,
+        historyVisible: !browser ||
+            MediaQuery.sizeOf(context).width >= workspaceColumnsWidth,
         decisionActive: decision.active,
         builder: _desktop);
+  }
+
+  // Shift 会把数字映射到标点，按物理数字行识别；不注册浏览器的
+  // Ctrl/Cmd+数字、Ctrl/Cmd+K，也不在弹窗、组词或长按时切换页面。
+  KeyEventResult _browserKey(BuildContext context, DesktopScope? desk,
+      FocusNode node, KeyEvent event) {
+    final keys = HardwareKeyboard.instance;
+    if (event is! KeyDownEvent ||
+        !keys.isAltPressed ||
+        !keys.isShiftPressed ||
+        keys.isControlPressed ||
+        keys.isMetaPressed ||
+        ModalRoute.isCurrentOf(context) != true) {
+      return KeyEventResult.ignored;
+    }
+    final field = FocusManager.instance.primaryFocus?.context
+        ?.findAncestorWidgetOfExactType<EditableText>();
+    if (field != null && !field.controller.value.composing.isCollapsed) {
+      return KeyEventResult.ignored;
+    }
+    if (event.physicalKey == PhysicalKeyboardKey.keyK && desk != null) {
+      desk.search(context);
+      return KeyEventResult.handled;
+    }
+    const digits = [
+      PhysicalKeyboardKey.digit1,
+      PhysicalKeyboardKey.digit2,
+      PhysicalKeyboardKey.digit3,
+      PhysicalKeyboardKey.digit4,
+      PhysicalKeyboardKey.digit5,
+    ];
+    final target = digits.indexOf(event.physicalKey);
+    if (target < 0) return KeyEventResult.ignored;
+    if (target != index) {
+      node.requestFocus();
+      select(target);
+    }
+    return KeyEventResult.handled;
   }
 
   Widget _desktop(BuildContext context) {
     final desk = DesktopScope.of(context);
     final width = MediaQuery.sizeOf(context).width;
-    final narrow = width < 840;
+    final narrow = width < workspaceSidebarWidth;
     final mac = defaultTargetPlatform == TargetPlatform.macOS;
     const digits = [
       LogicalKeyboardKey.digit1,
@@ -61,23 +104,30 @@ class WorkspaceFrame extends StatelessWidget {
       LogicalKeyboardKey.digit5
     ];
     return CallbackShortcuts(
-      bindings: {
-        if (desk != null)
-          SingleActivator(LogicalKeyboardKey.keyK,
-              control: !mac,
-              meta: mac,
-              includeRepeats: false): () => desk.search(context),
-        for (int i = 0; i < _items.length; i++)
-          SingleActivator(digits[i],
-              control: !mac, meta: mac, includeRepeats: false): () => select(i),
-      },
+      bindings: browser
+          ? const {}
+          : {
+              if (desk != null)
+                SingleActivator(LogicalKeyboardKey.keyK,
+                    control: !mac,
+                    meta: mac,
+                    includeRepeats: false): () => desk.search(context),
+              for (int i = 0; i < _items.length; i++)
+                SingleActivator(digits[i],
+                    control: !mac,
+                    meta: mac,
+                    includeRepeats: false): () => select(i),
+            },
       child: Focus(
           autofocus: true,
           skipTraversal: true,
+          onKeyEvent: browser && !narrow
+              ? (node, event) => _browserKey(context, desk, node, event)
+              : null,
           child: Scaffold(
             bottomNavigationBar: !narrow
                 ? null
-                : desk == null
+                : browser || desk == null
                     ? bottom
                     : Row(children: [
                         Expanded(child: bottom),
@@ -91,7 +141,8 @@ class WorkspaceFrame extends StatelessWidget {
                 _SideMenu(
                     index: index,
                     select: select,
-                    expanded: width >= 1200,
+                    expanded: width >= workspaceColumnsWidth,
+                    browser: browser,
                     mac: mac)
               else
                 const SizedBox.shrink(),
@@ -99,7 +150,9 @@ class WorkspaceFrame extends StatelessWidget {
                   child: Center(
                       child: ConstrainedBox(
                 constraints: BoxConstraints(
-                    maxWidth: index == 0 && width >= 1200 ? 1164 : 1100),
+                    maxWidth: index == 0 && width >= workspaceColumnsWidth
+                        ? 1164
+                        : 1100),
                 child: content,
               ))),
             ]),
@@ -111,16 +164,18 @@ class WorkspaceFrame extends StatelessWidget {
 class _SideMenu extends StatelessWidget {
   final int index;
   final ValueChanged<int> select;
-  final bool expanded, mac;
+  final bool expanded, mac, browser;
   const _SideMenu(
       {required this.index,
       required this.select,
+      required this.browser,
       required this.expanded,
       required this.mac});
 
   @override
   Widget build(BuildContext context) {
     final desk = DesktopScope.of(context);
+    final searchKey = searchShortcut(browser: browser, mac: mac);
     return Material(
         color: const Color(0xff24272d),
         child: SizedBox(
@@ -158,7 +213,7 @@ class _SideMenu extends StatelessWidget {
                   const Divider(color: Color(0x22ffffff), height: 30),
                   if (index != 0 || !expanded)
                     Tooltip(
-                      message: mac ? '搜索工作区  ⌘ K' : '搜索工作区  Ctrl K',
+                      message: '搜索工作区  $searchKey',
                       child: TextButton(
                         onPressed: () => desk.search(context),
                         style: TextButton.styleFrom(
@@ -170,7 +225,7 @@ class _SideMenu extends StatelessWidget {
                               if (expanded) ...[
                                 const SizedBox(width: 10),
                                 const Expanded(child: Text('搜索')),
-                                Text(mac ? '⌘ K' : 'Ctrl K',
+                                Text(searchKey,
                                     style: const TextStyle(fontSize: 12)),
                               ],
                             ]),
@@ -185,7 +240,7 @@ class _SideMenu extends StatelessWidget {
   Widget _destination(int i) {
     final active = index == i;
     final item = _items[i];
-    final key = "${mac ? '⌘' : 'Ctrl+'}${i + 1}";
+    final key = "${browser ? browserChord : mac ? '⌘' : 'Ctrl+'}${i + 1}";
     final color = active ? const Color(0xfff5d49c) : const Color(0xffd4d5d8);
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),

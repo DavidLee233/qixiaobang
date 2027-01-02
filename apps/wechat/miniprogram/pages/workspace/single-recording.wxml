@@ -1,0 +1,17 @@
+<button wx:if="{{fileChoice.duration && !singleDraft}}" class="link" bindtap="saveSingleDraft" disabled="{{busy || loading}}">保存本机单段草稿（24 小时）</button>
+<view wx:if="{{singleDraft}}" class="card">
+  <view class="title">本机单段草稿</view>
+  <view wx:if="{{singleDraft.broken}}" class="small">草稿不完整，不能恢复或上传。</view>
+  <block wx:else>
+    <view class="small">{{singleDraft.seconds}} 秒 · 保存后 24 小时内有效 · {{singleDraft.started ? '已有上传记录，请核对续传' : '仅在本机'}}</view>
+    <view wx:if="{{fileChoice}}" class="small">请先处理当前选择，再恢复草稿；清除旧草稿后可保存新录音。</view>
+    <button wx:elif="{{!singleDraft.restored}}" class="link" bindtap="restoreSingleDraft" disabled="{{busy || loading}}">恢复单段草稿</button>
+    <block wx:else>
+      <button wx:if="{{listening.single}}" class="link" bindtap="stopMeetingAudio">停止试听</button>
+      <button wx:else class="link" bindtap="previewSingleDraft" disabled="{{busy || loading}}">试听本机单段</button>
+      <progress wx:if="{{singleDraft.progress}}" percent="{{singleDraft.progress}}" show-info/>
+      <button class="primary" bindtap="uploadSingleDraft" disabled="{{busy || loading}}">确认上传或续传</button>
+    </block>
+  </block>
+  <button class="link danger" bindtap="clearSingleDraft" disabled="{{busy || loading}}">清除本机单段草稿</button>
+</view>

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
@@ -6,6 +7,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'native_notifications.dart';
 import 'meeting_audio.dart';
+import 'web_coordination.dart';
+import 'chat_stream_adapter_stub.dart'
+    if (dart.library.js_interop) 'chat_stream_adapter_web.dart';
+
+part 'web_session.dart';
 
 typedef Json = Map<String, dynamic>;
 
@@ -37,6 +43,13 @@ class SecureVault implements Vault {
       storage.write(key: 'qxb.$key', value: value);
   @override
   Future<void> clear() async {
+    if (kIsWeb) {
+      // Web 同源存储还含其他业务密文。逐键删除，避免一条损坏记录
+      // 导致 readAll 解密失败、退出后仍保留刷新凭据。
+      await storage.delete(key: 'qxb.session');
+      await storage.delete(key: 'qxb.endpoint');
+      return;
+    }
     // 仅清理会话命名空间，独立的原身份恢复定位不能随退出丢失。
     // 先复制键集合，兼容返回共享映射的存储实现，避免删除时改变迭代集合。
     final values = await storage.readAll();
@@ -49,11 +62,35 @@ class SecureVault implements Vault {
 
 class Api {
   final Dio dio;
-  String? token;
+  String? _token;
+  String? get token => _token;
+  // 仓储只持有不含凭据的会话标记。退出再登录即使用户相同也不能复活旧页。
+  // Web 同一登录的令牌轮换已经在锁内复核租户、本人、角色，保留工作区；
+  // 换号先断开旧 Api，仍会使旧标记失效。
+  Object _resourceScope = Object();
+  Object get resourceScope => _resourceScope;
+  set token(String? value) {
+    if (value != _token &&
+        (value == null ||
+            _token == null ||
+            (_webSession?._login == null && recordingIdentity == null && currentUserId == null))) {
+      _resourceScope = Object();
+    }
+    _token = value;
+  }
+  // SSE 在收到 HTTP 响应头后仍会持续交付私有内容；订阅方还需感知后续会话变更。
+  WebSession? _webSession;
+  Listenable? get sessionChanges => _webSession;
+  Future<void> checkStreamSession() async => _webSession?.synchronize();
 
   /// 仅来自成功签发的身份，用于本机草稿分区；不作为服务端鉴权参数。
   /// 不含令牌或密码，退出时解除绑定；录音仓储另冻结会话以拒绝迟到操作。
-  String? recordingIdentity;
+  String? _recordingIdentity;
+  String? get recordingIdentity => _recordingIdentity;
+  set recordingIdentity(String? value) {
+    if (_recordingIdentity != value) _resourceScope = Object();
+    _recordingIdentity = value;
+  }
   // 只在读取时取登录回执中的 user_id，不另存成员编号，也不从令牌推算。
   // 短编号的测试账号没有录音分区，仍可使用行动中心的本人标识。
   String? Function()? _sessionUser;
@@ -149,23 +186,38 @@ class Api {
   }
 }
 
+// 六端共用签发契约。刷新允许轮换令牌，但不能改变用户或企业。
+bool _validSession(dynamic value) =>
+    value is Json &&
+    ['access_token', 'refresh_token', 'user_id', 'tenant_id'].every((key) =>
+        value[key] is String && (value[key] as String).trim().isNotEmpty);
+
+bool _sameOwner(Json a, Json b) =>
+    a['tenant_id'] == b['tenant_id'] && a['user_id'] == b['user_id'];
+
 /// 单个会话记录原子写入安全存储。恢复必须先向服务端刷新令牌，
 /// 不以本地存在令牌冒充已登录。退出清理会话与页面缓存，私有录音草稿
 /// 解除设备绑定后保留在原身份分区，只有该账号重新登录并主动恢复才可读。
 class Session extends ChangeNotifier {
-  final Api api;
+  Api _api;
+  Api get api => _api;
   final Vault vault;
   Json? identity;
   bool ready = false;
   bool storageUnavailable = false;
   String? logoutNotice;
-  Session(this.api, this.vault) {
+  Session(this._api, this.vault) {
     api.onUnauthorized = clear;
+    _bindUser();
+  }
+
+  void _bindUser() {
     api._sessionUser = () {
       final id = identity?['user_id'];
       return id is String && id.isNotEmpty ? id : null;
     };
   }
+
   Future<void> restore() async {
     storageUnavailable = false;
     try {
@@ -176,13 +228,13 @@ class Session extends ChangeNotifier {
       final raw = await vault.read('session');
       if (raw != null) {
         final old = jsonDecode(raw) as Json;
-        await _accept(
-          await api.call(
-            'POST',
-            '/auth/refresh',
-            body: {'refresh_token': old['refresh_token']},
-          ),
-        );
+        final refreshed = await api.call('POST', '/auth/refresh',
+            body: {'refresh_token': old['refresh_token']});
+        // 刷新只能续用原企业与本人。身份异常时走下方清理路径，不绑定新分区。
+        if (!_validSession(refreshed) || !_sameOwner(old, refreshed)) {
+          throw ApiFailure('刷新身份不一致，请重新登录');
+        }
+        await _accept(refreshed);
       }
     } catch (_) {
       api.token = null;
@@ -239,6 +291,12 @@ class Session extends ChangeNotifier {
       throw ApiFailure('登录接口缺少会话令牌');
     }
     await vault.write('session', jsonEncode(value));
+    // 原生重新签发登录不复用旧页，哪怕服务端签回同一身份。
+    api._resourceScope = Object();
+    _bind(value);
+  }
+
+  void _bind(Json value) {
     logoutNotice = null;
     identity = value;
     api.token = value['access_token'] as String;

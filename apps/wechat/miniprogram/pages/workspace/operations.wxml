@@ -1,0 +1,60 @@
+<block wx:if="{{detail === 'fileManager' && !fileChoice && !taskDraft}}">
+  <include src="long-meeting.wxml"/>
+</block>
+<block wx:if="{{detail === 'fileManager' && !recording && !taskDraft && !longOrder && !longImport}}">
+  <include src="single-recording.wxml"/>
+</block>
+<block wx:if="{{view}}">
+  <form wx:if="{{detail === 'watchSettings'}}" bindsubmit="saveWatchSettings">
+    <view class="card">
+      <view class="between">情报哨兵<switch name="enabled" checked="{{view.enabled}}" disabled="{{busy}}"/></view>
+      <view class="between line">自动提取关注方向<switch name="extract" checked="{{view.extract}}" disabled="{{busy}}"/></view>
+      <view class="small">两项都开启才会从新对话提取关注方向，关闭任一项会清除未处理候选。</view>
+      <view class="label">记忆方式</view>
+      <picker range="{{modeLabels}}" name="mode" value="{{view.mode}}" bindchange="selectMemoryMode" disabled="{{busy}}"><view class="field">{{modeLabels[view.mode]}} ›</view></picker>
+    </view>
+    <button class="primary wide" form-type="submit" disabled="{{busy}}">保存授权设置</button>
+  </form>
+  <block wx:elif="{{detail === 'fileManager'}}">
+    <view class="info">就绪文档可导入知识库：TXT、MD、DOCX、文字 PDF（最多 80 页）、扫描 PDF（最多 32 页）限 10 MiB；CSV、TSV、XLSX 限 1 MiB。请先解除文件加密。</view>
+    <include src="task-tools.wxml"/>
+    <view wx:if="{{!recording}}" class="card">
+      <view class="small">从微信聊天选择文件，单个最多 10 MiB。中断后请留在本页续传。</view>
+      <view wx:if="{{!fileChoice}}" class="between">
+        <button class="link" bindtap="pickDocument" data-purpose="document" disabled="{{busy}}">选择文档</button>
+        <button class="link" bindtap="pickDocument" data-purpose="audio" disabled="{{busy}}">选择会议录音</button>
+      </view>
+      <block wx:else>
+        <view>{{fileChoice.name}} · {{fileChoice.size}} 字节</view>
+        <view wx:if="{{fileChoice.duration}}" class="small">录音 {{fileChoice.duration}} · 离开前请保存草稿或上传，上传后可创建会议。</view>
+        <progress percent="{{fileChoice.progress}}" show-info/>
+        <view class="between">
+          <button class="link" bindtap="clearDocument" disabled="{{busy}}">取消选择</button>
+          <button class="primary" bindtap="uploadDocument" disabled="{{busy}}">上传或续传</button>
+        </view>
+      </block>
+    </view>
+    <view wx:for="{{view.rows}}" wx:key="id" class="card" hidden="{{!!recording}}">
+      <view>{{item.name}}</view>
+      <view class="small">{{item.status}} · {{item.size}} 字节</view>
+      <button wx:if="{{fileSaving === item.id && !item.saved}}" class="link" bindtap="cancelFileDownload">取消下载</button>
+      <button wx:elif="{{item.downloadable}}" class="link" bindtap="downloadDocument" data-id="{{item.id}}" data-index="{{index}}" disabled="{{busy || loading}}">{{item.saved ? '已保存 · 另存或转发' : '授权下载并保存'}}</button>
+      <view class="between">
+        <button wx:if="{{item.audio}}" class="link" bindtap="composeTask" data-id="{{item.id}}" data-index="{{index}}" disabled="{{busy}}">创建会议</button>
+        <button wx:if="{{item.format}}" class="link" bindtap="openKnowledgeImport" data-id="{{item.id}}" data-index="{{index}}" disabled="{{busy || !!fileChoice || !!taskDraft}}">导入知识库</button>
+        <button wx:if="{{item.removable}}" class="link danger" bindtap="removeDocument" data-id="{{item.id}}" data-index="{{index}}" disabled="{{busy}}">删除并清理</button>
+      </view>
+    </view>
+    <view wx:if="{{!view.rows.length}}" class="empty">本页暂无文件</view>
+    <button class="link wide" bindtap="clearSavedCopies" disabled="{{busy || loading || !!recording}}">清理本账号的本机下载</button>
+  </block>
+  <block wx:else>
+    <view wx:for="{{view.rows}}" wx:key="id" class="card">
+      <view>{{item.label}} · {{item.status}}</view>
+      <view class="small">创建于 {{item.created}}</view>
+      <view class="small">到期时间 {{item.expiry}}</view>
+      <button wx:if="{{item.active}}" class="link danger" bindtap="revokePublic" data-id="{{item.id}}" data-index="{{index}}" disabled="{{busy}}">撤销分享</button>
+    </view>
+    <view wx:if="{{!view.rows.length}}" class="empty">本页暂无分享</view>
+  </block>
+</block>

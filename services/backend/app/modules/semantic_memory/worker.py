@@ -58,10 +58,15 @@ def execute(
                 require(client is not None, "semantic_not_configured")
                 assert client is not None
             with factory() as session, session.begin():
-                require(service(session).authorize(work, charge, guard), "semantic_source_changed")
+                permit = service(session).authorize(work, charge, guard)
+                require(permit is not None, "semantic_source_changed")
+                assert permit is not None
         except (ExecutionError, ProviderError):
             abort(work, "semantic_before_send_failed")
             raise ExecutionError("semantic_before_send_failed") from None
+        # 提交等待和进程暂停都可能耗尽许可。此时数据库里已标为可能发送，
+        # 按在途任务保留核对，禁止释放后重投；不能用新日额度重签旧许可。
+        require(permit.valid_at(clock()), "semantic_permit_expired")
         result: EmbeddingResult | RerankResult | None = None
         usage: Usage | None = None
         error = None

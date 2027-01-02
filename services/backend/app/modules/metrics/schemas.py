@@ -79,6 +79,17 @@ class Update(Values):
     version: Version
 
 
+class Observation(Write):
+    """来源系统只提供指定口径的实绩，不能覆盖企业目标或风险阈值。"""
+
+    version: Version
+    unit: str = Field(min_length=1, max_length=16)
+    period_start: Day
+    period_end: Day
+    actual: Number
+    source: str = Field(min_length=1, max_length=200)
+
+
 class Analysis(Input):
     version: Version
     intelligence_id: Identifier

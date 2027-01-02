@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../core/resource.dart';
+import '../../core/native_notifications.dart';
 import '../../core/remote_notifications.dart';
 import '../../core/widgets.dart';
 import 'notification_push_model.dart';
@@ -82,7 +83,9 @@ class _NotificationPushPageState extends State<NotificationPushPage>
         if (model.error != null) Text(model.error!),
         if (model.outcome != null) Text(model.outcome!),
         if (devices) ...[
-          const Text('远程通知通道未配置，真实推送未开启。站内通知和主动本地提醒仍独立使用。'),
+          Text(NativeNotifications().supported
+              ? '远程通知通道未配置，真实推送未开启。站内通知和主动本地提醒仍独立使用。'
+              : '远程通知通道未配置，真实推送未开启。请在站内通知记录中刷新查看。'),
           if (model.capabilities != null && !model.configured)
             const Text('本机尚无可用的原生推送 SDK，无法登记；无需填写推送令牌。'),
           if (model.capabilities != null &&

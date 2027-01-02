@@ -1,0 +1,5 @@
+<button wx:if="{{item.role === 'user' && item.version > 0 && item.source && !sharePicking && !chatRetry && !chatEditing && !taskDraft && !shareDraft}}"
+  class="link wide {{questionMarks[index] ? 'chosen' : ''}}" disabled="{{busy || loading || chatVoice || chatConfirming}}"
+  data-index="{{index}}" data-id="{{item.id}}" data-version="{{item.version}}" bindtap="selectQuestion">
+  {{questionMarks[index] ? '已选为事项来源 · 取消选择' : '选为经营事项来源'}}
+</button>

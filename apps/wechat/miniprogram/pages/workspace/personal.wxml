@@ -1,9 +1,79 @@
+<view wx:if="{{detail === 'personalSettings'}}" class="card">
+  <button class="row wide menu" data-detail="privacy" bindtap="openPersonalSetting">
+    <view class="grow">用户协议与隐私说明<view class="small">查看授权状态、重新授权</view></view><image src="/assets/right.svg"/>
+  </button>
+  <button class="row wide menu line" data-detail="feedback" bindtap="openPersonalSetting"><view class="grow">投诉与建议</view><image src="/assets/right.svg"/></button>
+  <button class="row wide menu line" bindtap="openDiagnostics" disabled="{{busy || loading}}"><view class="grow">运行诊断</view><image src="/assets/right.svg"/></button>
+  <button class="row wide menu line" bindtap="openReleaseNotes"><view class="grow">版本与更新</view><image src="/assets/right.svg"/></button>
+  <button class="row wide menu line danger" bindtap="withdrawConsent" disabled="{{busy || loading}}">撤回隐私同意</button>
+  <button class="row wide menu line danger" data-detail="deletion" bindtap="openPersonalSetting">注销账号</button>
+</view>
+<block wx:elif="{{detail === 'privacy'}}">
+  <block wx:if="{{consent}}">
+    <view class="info">授权状态：{{consent.status === 'withdrawn' ? '已撤回' : consent.status === 'active' ? '已同意' : '暂无记录'}}
+      <view wx:if="{{consent.accepted}}" class="small">上次同意：{{consent.accepted}} {{consent.time}}</view>
+    </view>
+    <view class="small">当前版本：{{consent.legalVersion}}</view>
+    <view class="card"><view class="title">用户协议</view><text class="reading" selectable="{{true}}">{{consent.terms}}</text></view>
+    <view class="card"><view class="title">隐私说明</view><text class="reading" selectable="{{true}}">{{consent.privacy}}</text></view>
+    <button wx:if="{{consent.status !== 'active' || consent.accepted !== consent.legalVersion}}" class="primary wide" disabled="{{busy || loading}}" bindtap="acceptConsent">已阅读并同意，{{consent.status === 'withdrawn' ? '重新授权' : '确认授权'}}</button>
+  </block>
+</block>
+<view wx:elif="{{detail === 'deletion'}}" class="card">
+  <view class="info alert">注销将停用账号、退出所有设备，撤销分享并停止情报。个人资料和文件分阶段清理，企业共享资料不会随个人账号删除。</view>
+  <view class="small">企业仍有其他成员时，唯一管理员须先转交管理员身份。</view>
+  <form wx:for="{{formKeys}}" wx:key="*this" bindsubmit="submitDeletion">
+    <view class="label">当前账号密码</view>
+    <input id="deletionPassword" class="field" name="confirmation_password" password="{{true}}" maxlength="256" disabled="{{busy}}" adjust-position="{{false}}" bindfocus="keyboardChange" bindkeyboardheightchange="keyboardChange" bindblur="blur"/>
+    <button class="link wide danger" form-type="submit" disabled="{{busy || loading}}">申请注销账号</button>
+  </form>
+</view>
+<block wx:elif="{{detail === 'feedback'}}">
+  <form wx:for="{{formKeys}}" wx:key="*this" bindsubmit="submitFeedback">
+    <view class="card">
+      <view class="label">反馈内容</view>
+      <textarea id="feedbackBody" class="field" name="content" value="{{feedbackReference}}" maxlength="4000" placeholder="最多 4000 字，请勿填写密码或其他敏感信息" disabled="{{busy}}" adjust-position="{{false}}" bindfocus="keyboardChange" bindkeyboardheightchange="keyboardChange" bindblur="blur"/>
+      <view class="label">联系方式（选填）</view>
+      <input id="feedbackContact" class="field" name="contact" maxlength="200" disabled="{{busy}}" adjust-position="{{false}}" bindfocus="keyboardChange" bindkeyboardheightchange="keyboardChange" bindblur="blur"/>
+      <button class="primary wide" form-type="submit" disabled="{{busy || loading || !feedback}}">提交反馈</button>
+    </view>
+  </form>
+  <block wx:if="{{feedback}}">
+    <view class="label">我的反馈 · 共 {{feedback.total}} 条</view>
+    <view wx:if="{{!feedback.rows.length}}" class="empty">本页暂无反馈</view>
+    <view wx:for="{{feedback.rows}}" wx:key="id" class="card">
+      <view class="small">{{item.status}}</view>
+      <view class="reading">{{item.content}}</view>
+      <view wx:if="{{item.reply}}" class="reading line">处理回复：{{item.reply}}</view>
+    </view>
+    <view wx:if="{{feedback.pages > 1}}" class="between pager">
+      <button class="link" data-step="-1" disabled="{{number <= 1 || busy}}" bindtap="changeFeedbackPage">上一页</button>
+      <text class="small">第 {{number}} 页</text>
+      <button class="link" data-step="1" disabled="{{number >= feedback.pages || busy}}" bindtap="changeFeedbackPage">下一页</button>
+    </view>
+  </block>
+</block>
+<block wx:else>
+<view wx:if="{{personalStats}}" class="card">
+  <view class="stats">
+    <view class="metric"><view class="small">企业资料完成度</view>{{personalStats.completion === null ? '暂不可用' : personalStats.completion + '%'}}</view>
+    <view class="metric"><view class="small">剩余帮豆</view>{{personalStats.available === null ? '暂不可用' : personalStats.available}}</view>
+    <view class="metric"><view class="small">已消耗帮豆</view>{{personalStats.spent === null ? '暂不可用' : personalStats.spent}}</view>
+    <view class="metric"><view class="small">总发放帮豆</view>{{personalStats.issued === null ? '暂不可用' : personalStats.issued}}</view>
+  </view>
+  <view class="small">完成度按已发布档案计算，总发放含已过期额度。</view>
+</view>
 <form wx:if="{{person}}" bindsubmit="submitProfile">
   <view class="card profile">
     <view class="row">
-      <view class="avatar"><image src="/assets/user.svg"/></view>
+      <image class="avatar" src="{{avatarSrc || '/assets/user.svg'}}" mode="aspectFill"/>
       <view class="grow">个人资料<view class="small">仅保存到当前账号</view></view>
+      <button wx:if="{{!avatarPending}}" class="link" bindtap="chooseProfileAvatar" disabled="{{busy || loading}}">选择头像</button>
+      <button wx:else class="link" bindtap="cancelProfileAvatar" disabled="{{busy || loading}}">取消更换</button>
     </view>
+    <view class="small">{{avatarPending ? '新头像待保存。保存时上传并占用文件容量，离页前请保存或取消。' : '支持 JPEG、PNG、WebP 图片，不超过 5 MiB。'}}</view>
+    <view wx:if="{{avatarProgress}}" class="info">{{avatarProgress}}</view>
+    <view wx:if="{{avatarWarning}}" class="info alert">{{avatarWarning}}</view>
     <view class="label">昵称</view>
     <input class="field" name="nickname" id="nickname" value="{{person.nickname}}" placeholder="最多 20 个可见字符" maxlength="200" disabled="{{busy}}" adjust-position="{{false}}" bindfocus="keyboardChange" bindkeyboardheightchange="keyboardChange" bindblur="blur"/>
     <view class="label">职位</view>
@@ -15,8 +85,13 @@
     <button class="primary wide" form-type="submit" disabled="{{busy || loading}}">保存个人资料</button>
   </view>
 </form>
+<button class="card row wide menu" bindtap="openCompany" disabled="{{busy || loading}}">
+  <view class="grow">企业档案<view class="small">{{lessonAdmin ? '查看发布版、分步完善草稿与发布' : '查看本企业已发布资料'}}</view></view>
+  <image src="/assets/right.svg"/>
+</button>
 <view class="card">
-  <view class="title">账号与安全</view>
+  <button class="row wide menu" bindtap="openCatalog" disabled="{{busy || loading}}"><view class="grow">技能与 MCP 服务<view class="small">查看企业授权与固定版本</view></view><image src="/assets/right.svg"/></button>
+  <view class="title line">账号与安全</view>
   <block wx:if="{{addresses}}">
     <view wx:for="{{channels}}" wx:key="key" class="between menu line">
       <text>{{item.label}}</text>
@@ -25,11 +100,28 @@
     </view>
   </block>
   <button class="row wide menu line" bindtap="openDevices"><view class="grow">管理登录设备</view><image src="/assets/right.svg"/></button>
-  <button class="row wide menu line" bindtap="openSettings"><view class="grow">设置<view class="small">版本与更新</view></view><image src="/assets/right.svg"/></button>
+  <button class="row wide menu line" bindtap="openSettings"><view class="grow">设置<view class="small">隐私授权、反馈、注销与版本更新</view></view><image src="/assets/right.svg"/></button>
   <view class="line between">
     <button class="link" bindtap="logout" disabled="{{busy}}">退出本机</button>
     <button class="link danger" data-scope="all" bindtap="logout" disabled="{{busy}}">退出所有设备</button>
   </view>
 </view>
-<view class="small">当前支持资料、账号与站内通知。订阅、支付、文件管理和设备推送尚未开放。</view>
-<view class="label">站内通知</view>
+<view class="card">
+  <button class="row wide menu" bindtap="openLibrary" disabled="{{busy || loading}}"><view class="grow">知识库<view class="small">搜索、查阅和管理个人与企业材料</view></view><image src="/assets/right.svg"/></button>
+  <button class="row wide menu" bindtap="openFiles" disabled="{{busy || loading}}"><view class="grow">文件与上传<view class="small">管理文档与会议录音、扫描件识别</view></view><image src="/assets/right.svg"/></button>
+  <button class="row wide menu line" bindtap="openShares" disabled="{{busy || loading}}"><view class="grow">我的分享<view class="small">查看有效期、撤销公开链接</view></view><image src="/assets/right.svg"/></button>
+  <button class="row wide menu line" bindtap="openReferrals" disabled="{{busy || loading}}"><view class="grow">推荐管理<view class="small">查看奖励、绑定推荐人</view></view><image src="/assets/right.svg"/></button>
+  <button class="row wide menu line" bindtap="openBilling" disabled="{{busy || loading}}"><view class="grow">帮豆与账单<view class="small">余额、流水、订单与订阅</view></view><image src="/assets/right.svg"/></button>
+</view>
+<view class="card">
+  <label class="between">前台未读提醒<switch checked="{{foregroundNotices}}" disabled="{{busy || loading}}" bindchange="toggleForegroundNotices"/></label>
+  <view class="small">仅本次登录有效。开启时及返回或刷新各栏目首页时，检查最近 8 条未读通知。</view>
+  <button class="link" disabled="{{busy || loading}}" bindtap="checkNoticePermission">查看系统通知和微信订阅开关</button>
+  <view wx:if="{{noticePermission}}" class="small">{{noticePermission}}</view>
+  <view class="small">当前小程序不支持系统推送或订阅消息。即使开关已开启，也请在下方刷新站内通知或仅看未读。</view>
+</view>
+<view class="between">
+  <text class="label">站内通知</text>
+  <label class="row">仅看未读<switch checked="{{onlyUnread}}" disabled="{{busy || loading}}" bindchange="filterNotices"/></label>
+</view>
+</block>

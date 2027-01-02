@@ -6,10 +6,11 @@
 
 import os
 import logging
+from collections.abc import Callable
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import SQLAlchemyError
 from celery import Celery
-from app.core import engine
+from app.core import engine, Principal
 from app.identity import maintenance_subjects
 from app.operations import context
 from app.modules.commerce.application import cleanup_files
@@ -24,6 +25,11 @@ app.conf.update(
     result_serializer="json",
     broker_connection_retry_on_startup=True,
     beat_schedule={
+        "metric-risk-reminders": {
+            "task": "qxb.metric_reminders",
+            "schedule": 600.0,
+            "options": {"expires": 600},
+        },
         "expired-private-resources": {"task": "qxb.maintenance", "schedule": 600.0},
         # 沿用现有本机 Beat，不把行动收件箱和账本、文件清理放进同一事务。
         "action-deadline-reminders": {
@@ -52,6 +58,19 @@ def action_reminders() -> dict[str, int]:
     """
     from app.modules.actions.public import sync_action_reminders
 
+    return _reminders(sync_action_reminders, "action")
+
+
+@app.task(name="qxb.metric_reminders")  # type: ignore[untyped-decorator]
+def metric_reminders() -> dict[str, int]:
+    """独立于行动扫描调度，风险同步失败不会阻塞行动或触发站外推送。"""
+    from app.modules.metrics.public import sync_metric_reminders
+
+    return _reminders(sync_metric_reminders, "metric")
+
+
+def _reminders(sync: Callable[[Session, Principal], int], kind: str) -> dict[str, int]:
+    """逐主体单独事务；只记失败类型，避免用户标识、指标和查询参数进入日志。"""
     offset, created, failed = 0, 0, 0
     logger = logging.getLogger(__name__)
     while True:
@@ -59,17 +78,17 @@ def action_reminders() -> dict[str, int]:
             with Session(engine) as session:
                 actors = maintenance_subjects(session, offset)
         except Exception as exc:
-            logger.warning("action_reminder_directory_failed error_type=%s", type(exc).__name__)
+            logger.warning("%s_reminder_directory_failed error_type=%s", kind, type(exc).__name__)
             failed += 1
             break
         for actor in actors:
             try:
                 with Session(engine) as session, session.begin():
                     context(session, actor)
-                    count = sync_action_reminders(session, actor)
+                    count = sync(session, actor)
                 created += count
             except Exception as exc:
-                logger.warning("action_reminder_failed error_type=%s", type(exc).__name__)
+                logger.warning("%s_reminder_failed error_type=%s", kind, type(exc).__name__)
                 failed += 1
         if len(actors) < 100:
             break

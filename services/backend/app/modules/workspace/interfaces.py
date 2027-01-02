@@ -187,6 +187,9 @@ def get_conversation(resource_id: str, ws: Service) -> Any:
     return ok(ws.conversation(resource_id))
 
 
+# 微信 wx.request 不提供 PATCH。PUT 只替换会话唯一可编辑字段（标题），
+# 与既有客户端共用本人校验、版本比较和事务；旧版本冲突仍返回 409。
+@router.put("/conversations/{resource_id}", operation_id="replaceConversationTitle")
 @router.patch("/conversations/{resource_id}")
 def rename_conversation(resource_id: str, body: dto.RenameInput, ws: Service) -> Any:
     return ok(ws.edit_conversation(resource_id, body.version, body.title))
@@ -299,6 +302,9 @@ def reports(ws: Service, flow: Flow, status: str | None = None, page: Page = 1, 
     return ok(result)
 
 
+# 微信原生请求使用 PUT 替换会议显示标题。两条路由共享本人授权、版本锁和
+# 旧分享失效逻辑；不得通过 PUT 修改任务来源、执行状态或已结算的费用。
+@router.put("/meetings/{resource_id}", operation_id="replaceMeetingTitle")
 @router.patch("/meetings/{resource_id}")
 def rename_meeting(resource_id: str, body: dto.RenameInput, flow: Flow) -> Any:
     from .meeting_lifecycle import MeetingLifecycle
@@ -691,6 +697,11 @@ def update_intelligence_association(body: dto.IntelligenceAssociationInput, ws: 
             body.model_dump(exclude={"version", "confirmed"}), body.version, body.confirmed
         )
     )
+
+
+@router.post("/intelligence/topic-candidates/{resource_id}/review")
+def review_topic(resource_id: str, body: dto.TopicReview, ws: Service) -> Any:
+    return ok(ws.review_topic(resource_id, body.version, body.decision, body.confirmed))
 
 
 @router.post("/intelligence/topics", status_code=201)

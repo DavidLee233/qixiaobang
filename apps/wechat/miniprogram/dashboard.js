@@ -97,7 +97,7 @@ async function readIntelligence(api, id, number) {
       body: entry.summary }
   })
   return { item: { title: data.title, meta: '最新可见成果 · 共 ' + total + ' 条变化' },
-    rows, source: { kind: 'intelligence', id }, pages: Math.ceil(total / 8), total }
+    rows, source: { kind: 'intelligence', id }, sourceVersion: task.version || 0, pages: Math.ceil(total / 8), total }
 }
 
 module.exports = { readDashboard, readIntelligence }

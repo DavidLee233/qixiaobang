@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/resource.dart';
+import '../../core/desktop.dart';
 import '../desktop/desktop_model.dart';
 import '../desktop/desktop_panels.dart';
 import '../desktop/desktop_workspace.dart';
@@ -21,8 +22,10 @@ class DecisionDesk extends StatelessWidget implements DesktopSource {
   final VoidCallback attachments, history, knowledge, start, create;
   final VoidCallback? metrics;
   final VoidCallback? dashboard;
+  final VoidCallback? voice;
   const DecisionDesk(
       {super.key,
+      this.voice,
       this.metrics,
       this.dashboard,
       required this.repository,
@@ -44,6 +47,8 @@ class DecisionDesk extends StatelessWidget implements DesktopSource {
       return const Scaffold(body: Center(child: Text(deskExpired)));
     }
     final mac = defaultTargetPlatform == TargetPlatform.macOS;
+    // Web 只由工作区统一处理快捷键，不能抢走浏览器地址栏搜索。
+    if (desk.browser) return _page(context, desk, mac);
     return CallbackShortcuts(
         bindings: {
           SingleActivator(LogicalKeyboardKey.keyK,
@@ -61,10 +66,11 @@ class DecisionDesk extends StatelessWidget implements DesktopSource {
     const ink = Color(0xff24272d), gold = Color(0xff967034);
     const line = Color(0xffe7e5df);
     final width = MediaQuery.sizeOf(context).width;
-    final wide = width >= 1200;
+    final wide = width >= workspaceColumnsWidth;
+    final searchKey = searchShortcut(browser: desk.browser, mac: mac);
     final inset = wide
         ? 32.0
-        : width < 840
+        : width < workspaceSidebarWidth
             ? 16.0
             : 24.0;
     void act(VoidCallback callback) {
@@ -73,6 +79,9 @@ class DecisionDesk extends StatelessWidget implements DesktopSource {
 
     void panel() {
       if (!desk.session.active) return;
+      if (desk.browser && !desk.session.history.started) {
+        desk.session.history.load();
+      }
       showDialog<void>(
           context: context,
           builder: (c) => Dialog(
@@ -138,6 +147,11 @@ class DecisionDesk extends StatelessWidget implements DesktopSource {
                                   event.logicalKey !=
                                       LogicalKeyboardKey.numpadEnter) ||
                               HardwareKeyboard.instance.isShiftPressed ||
+                              (desk.browser &&
+                                  (HardwareKeyboard.instance.isAltPressed ||
+                                      HardwareKeyboard.instance.isMetaPressed ||
+                                      HardwareKeyboard
+                                          .instance.isControlPressed)) ||
                               !input.value.composing.isCollapsed) {
                             return KeyEventResult.ignored;
                           }
@@ -162,6 +176,12 @@ class DecisionDesk extends StatelessWidget implements DesktopSource {
                               onPressed: () => act(attachments),
                               icon: const Icon(Icons.attach_file, size: 18),
                               label: const Text('文件管理')),
+                          if (voice case final open?)
+                            IconButton(
+                              tooltip: '短语音输入',
+                              onPressed: () => act(open),
+                              icon: const Icon(Icons.mic_none),
+                            ),
                           FilledButton.icon(
                               onPressed: () => act(start),
                               icon: const Icon(Icons.arrow_forward, size: 18),
@@ -219,16 +239,16 @@ class DecisionDesk extends StatelessWidget implements DesktopSource {
                 onPressed: () => act(() => openMatters(context, repository)),
                 icon: const Icon(Icons.assignment_outlined, size: 18),
                 label: const Text('经营事项')),
-            if (width >= 650)
+            if (width >= 650 && (!desk.browser || wide))
               TextButton.icon(
                   onPressed: () => desk.search(context),
                   icon: const Icon(Icons.search, size: 18),
                   style: TextButton.styleFrom(foregroundColor: deskMuted),
-                  label: Text(mac ? '搜索   ⌘ K' : '搜索   Ctrl K'))
+                  label: Text('搜索   $searchKey'))
             else
               IconButton(
                   onPressed: () => desk.search(context),
-                  tooltip: '搜索工作区',
+                  tooltip: desk.browser ? '搜索工作区  $searchKey' : '搜索工作区',
                   icon: const Icon(Icons.search)),
             if (!wide)
               IconButton(

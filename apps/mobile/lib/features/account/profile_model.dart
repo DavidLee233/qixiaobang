@@ -8,7 +8,23 @@ import '../commerce/commerce_repository.dart';
 /// 保留上传ID与幂等键，保存失败重试不重新预留空间；取消仅清理本次新文件。
 class ProfileModel extends ChangeNotifier {
   final CommerceRepository repository;
-  ProfileModel(this.repository);
+  ProfileModel(this.repository) : _session = UploadSession(repository.api);
+  final UploadSession _session;
+
+  void _check() {
+    if (closed) throw ApiFailure('资料页已关闭');
+    try {
+      _session.check();
+    } on ApiFailure {
+      nickname = '';
+      gender = 'unknown';
+      version = 0;
+      avatar = selection = null;
+      avatarId = pendingId = fileName = null;
+      rethrow;
+    }
+  }
+
   String nickname = '', gender = 'unknown';
   String? avatarId, pendingId, fileName;
   int version = 0, chunkBytes = 1048576;
@@ -24,9 +40,17 @@ class ProfileModel extends ChangeNotifier {
   Future<void> load() async {
     loading = true;
     error = null;
+    // 刷新可能返回已删除的头像或失效授权，不能继续沿用上次的私有快照。
+    avatar = null;
+    avatarId = null;
+    nickname = '';
+    gender = 'unknown';
+    version = 0;
     signal();
     try {
+      _check();
       final profile = await repository.get('/profile');
+      _check();
       // Repository.normalize展开记录data，保留id/version，禁止直接把外层data当昵称。
       nickname = profile['nickname']?.toString() ?? '';
       gender = profile['gender']?.toString() ?? 'unknown';
@@ -38,6 +62,7 @@ class ProfileModel extends ChangeNotifier {
             options: Options(
                 responseType: ResponseType.bytes,
                 headers: {'Authorization': 'Bearer ${repository.api.token}'}));
+        _check();
         avatar = Uint8List.fromList(response.data!);
       }
     } catch (e) {
@@ -49,6 +74,7 @@ class ProfileModel extends ChangeNotifier {
   }
 
   void choose(Uint8List bytes, String name) {
+    _check();
     if (bytes.isEmpty || bytes.length > 5 * 1024 * 1024) {
       throw ApiFailure('请选择不超过5 MiB的图片');
     }
@@ -76,6 +102,7 @@ class ProfileModel extends ChangeNotifier {
     error = null;
     signal();
     try {
+      _check();
       if (selection != null) {
         if (pendingId == null) {
           final created = await repository.command(
@@ -86,6 +113,7 @@ class ProfileModel extends ChangeNotifier {
                 'size_bytes': selection!.length
               },
               uploadKey);
+          _check();
           pendingId = created['id'] as String;
           chunkBytes = created['chunk_bytes'] as int;
         }
@@ -95,12 +123,26 @@ class ProfileModel extends ChangeNotifier {
           signal();
         });
       }
-      await repository.write('PUT', '/profile', {
-        'version': version,
-        'nickname': name.trim(),
-        'gender': selectedGender,
-        'avatar_file_id': pendingId ?? avatarId
-      });
+      _check();
+      try {
+        await repository.write('PUT', '/profile', {
+          'version': version,
+          'nickname': name.trim(),
+          'gender': selectedGender,
+          'avatar_file_id': pendingId ?? avatarId
+        });
+      } on ApiFailure catch (failure) {
+        _check();
+        // 只有资料版本冲突才提示重读，上传失败另行处理；严禁自动覆盖另一端的修改。
+        if (failure.status != 409 || failure.code != 'version_conflict') {
+          rethrow;
+        }
+        throw ApiFailure('资料已在其他页面或设备更新，本次未保存。请先复制要保留的修改，再点“重新读取资料”核对。',
+            status: failure.status,
+            code: failure.code,
+            requestId: failure.requestId);
+      }
+      _check();
       // 到此服务端资料已持久化；所选文件才正式成为当前头像。
       avatarId = pendingId ?? avatarId;
       avatar = selection ?? avatar;
@@ -120,13 +162,18 @@ class ProfileModel extends ChangeNotifier {
 
   Future<bool> cancel() async {
     if (busy) return false;
-    if (pendingId == null) return true;
     busy = true;
     error = null;
     signal();
     try {
+      _check();
+      if (pendingId == null) {
+        selection = null;
+        return true;
+      }
       await repository.write('DELETE', '/files/$pendingId', {},
           key: 'cancel-avatar-$pendingId');
+      _check();
       pendingId = null;
       selection = null;
       return true;

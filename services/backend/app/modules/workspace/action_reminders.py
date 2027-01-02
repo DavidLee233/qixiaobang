@@ -17,12 +17,17 @@ TITLES = {
 }
 
 
-class ActionReminderInbox:
+class ReminderInbox:
     """仅接受去重编号和阶段，不接受行动正文或任意通知文案。
 
     由行动端口在当前收件人的事务内调用。先锁本人工作区，再核实行动与在职身份；
     与前台已读、撤回同意、注销互斥。只在事务结束时一起提交，失败不消费去重键。
     """
+
+    kind: str
+    expired_title: str
+    titles: dict[str, str]
+    stage_field: str
 
     def __init__(self, session: Session, actor: Principal):
         self.session = session
@@ -30,7 +35,7 @@ class ActionReminderInbox:
         self.scope = (
             Notification.tenant_id == actor.tenant_id,
             Notification.owner_id == actor.user_id,
-            Notification.data["kind"].as_string() == KIND,
+            Notification.data["kind"].as_string() == self.kind,
         )
 
     def has_active(self) -> bool:
@@ -66,7 +71,7 @@ class ActionReminderInbox:
                     "Notification",
                     row.id,
                     row.version,
-                    {"kind": KIND, "title": "行动提醒已失效", "read_at": row.data.get("read_at")},
+                    {"kind": self.kind, "title": self.expired_title, "read_at": row.data.get("read_at")},
                     "cancelled",
                 )
 
@@ -83,7 +88,26 @@ class ActionReminderInbox:
             stage = desired[identifier]
             self.store.add(
                 "Notification",
-                {"kind": KIND, "deadline": stage, "title": TITLES[stage], "read_at": None},
+                {"kind": self.kind, self.stage_field: stage, "title": self.titles[stage], "read_at": None},
                 id=identifier,
             )
         return len(missing)
+
+
+class ActionReminderInbox(ReminderInbox):
+    kind = KIND
+    stage_field = "deadline"
+    expired_title = "行动提醒已失效"
+    titles = TITLES
+
+
+class MetricReminderInbox(ReminderInbox):
+    """不存具体数值、名称、来源或跳转令牌。必须回指标中心重新鉴权。"""
+
+    kind = "metric_risk"
+    stage_field = "risk"
+    expired_title = "指标提醒已失效"
+    titles = {
+        "critical": "经营指标达到重大风险阈值，请到指标中心核对",
+        "warning": "经营指标偏离目标，请到指标中心核对",
+    }

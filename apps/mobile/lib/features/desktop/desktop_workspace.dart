@@ -37,11 +37,14 @@ abstract interface class DesktopSource {
 class DesktopWorkspace extends StatefulWidget {
   final Repository repository;
   final bool decisionActive;
+  final bool browser, historyVisible;
   final WidgetBuilder builder;
 
   const DesktopWorkspace(
       {super.key,
       required this.repository,
+      this.browser = false,
+      this.historyVisible = true,
       this.decisionActive = true,
       required this.builder});
 
@@ -56,7 +59,7 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace>
   void connect() {
     session = DesktopSession(widget.repository,
         readClock: WidgetsBinding.instance.samplingClock.now);
-    session.history.load();
+    if (widget.historyVisible) session.history.load();
   }
 
   @override
@@ -69,9 +72,20 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace>
   @override
   void didUpdateWidget(DesktopWorkspace oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.repository, widget.repository)) {
+    if (!identical(oldWidget.repository, widget.repository) ||
+        (widget.browser &&
+            !session.active &&
+            widget.repository.api.token != null)) {
+      // Web 同账号轮换令牌时仓储不变，但旧的只读会话已经冻结；
+      // 关闭旧搜索、阅读和在途响应，新请求必须使用当前凭据。
       session.close();
       connect();
+    } else if (!oldWidget.historyVisible && widget.historyVisible) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && widget.historyVisible && !session.history.started) {
+          session.history.load();
+        }
+      });
     } else if (!oldWidget.decisionActive && widget.decisionActive) {
       // 等一级页切换完成，再判断路由是否仍在前台。尺寸变化不触发读取。
       WidgetsBinding.instance.addPostFrameCallback((_) => _refreshVisible());
@@ -80,6 +94,7 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace>
 
   void _refreshVisible() {
     if (!mounted ||
+        !widget.historyVisible ||
         !widget.decisionActive ||
         WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed ||
         ModalRoute.isCurrentOf(context) != true) {
@@ -104,21 +119,34 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace>
   Widget build(BuildContext context) => DesktopScope(
       // 同一 Shell 换仓储时，同时卸载决策页持有的私有草稿和选择。
       // 窗口大小和一级页签不参与 key，普通缩放继续复用原子树。
-      key: ObjectKey(session),
+      // 同身份令牌轮换保留未发送草稿。仓储、身份或地址变化仍重建整棵子树。
+      key: widget.browser
+          ? ValueKey((
+              widget.repository,
+              widget.repository.api.recordingIdentity,
+              widget.repository.api.dio.options.baseUrl
+            ))
+          : ObjectKey(session),
+      browser: widget.browser,
       session: session,
       child: Builder(builder: widget.builder));
 }
 
 class DesktopScope extends InheritedWidget {
   final DesktopSession session;
-  const DesktopScope({super.key, required this.session, required super.child});
+  final bool browser;
+  const DesktopScope(
+      {super.key,
+      required this.session,
+      this.browser = false,
+      required super.child});
 
   static DesktopScope? of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<DesktopScope>();
 
   @override
   bool updateShouldNotify(DesktopScope oldWidget) =>
-      oldWidget.session != session;
+      oldWidget.session != session || oldWidget.browser != browser;
 
   Future<void> search(BuildContext context, {DeskKind? kind}) async {
     if (!session.active || ModalRoute.isCurrentOf(context) == false) return;

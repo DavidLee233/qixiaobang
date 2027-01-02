@@ -1,0 +1,62 @@
+<block wx:if="{{view}}">
+  <view class="card review">
+    <view class="heading">定时公开扫描</view>
+    <view class="small">计划{{!view.plan.enabled ? '已停用' : view.plan.attention ? '待核对' : '已启用'}} · 每 {{view.plan.hours}} 小时 · 版本 {{view.plan.version}}</view>
+    <view wx:if="{{view.plan.attention}}" class="info alert">{{view.plan.attention}}</view>
+    <view class="info">{{view.plan.ready ? '采集服务已就绪，实际执行仍需核对授权和限额。' : '采集服务未就绪，当前不会启动采集。'}}</view>
+    <view wx:if="{{view.plan.enabled}}" class="line">
+      <view>{{view.plan.attention ? '原计划时间（本机）' : '下次计划时间（本机）'}}</view>
+      <view class="reading">{{view.plan.next || '暂未安排'}}</view>
+      <view class="small">计划时间不代表已执行。变更情报设置、关联或关注方向后，请重新确认计划。</view>
+    </view>
+    <form wx:if="{{scheduleEditor.section === 'plan'}}" bindsubmit="saveSchedule">
+      <view class="between line">启用计划<switch name="enabled" checked="{{view.plan.enabled}}" disabled="{{busy || loading}}"/></view>
+      <view class="label">扫描周期（1～168 整数小时）</view>
+      <input id="schedule-hours" name="hours" class="field" type="number" value="{{view.plan.hours}}" disabled="{{busy || loading}}" adjust-position="{{false}}" bindfocus="keyboardChange" bindkeyboardheightchange="keyboardChange" bindblur="blur"/>
+      <view class="label">公开关键词（每行一条，最多 3 条，每条 160 字）</view>
+      <textarea id="schedule-keywords" name="keywords" class="field" maxlength="-1" value="{{view.plan.keywords}}" placeholder="例如：公开行业政策" disabled="{{busy || loading}}" adjust-position="{{false}}" bindfocus="keyboardChange" bindkeyboardheightchange="keyboardChange" bindblur="blur"/>
+      <view class="small">只填可公开检索的内容。启用需开启情报总开关和至少一个关注方向。保存后首次立即到期，错过不补跑。</view>
+      <view class="between">
+        <button class="link" bindtap="cancelScheduleEdit" disabled="{{busy || loading}}">取消</button>
+        <button class="primary" form-type="submit" disabled="{{busy || loading}}">保存计划</button>
+      </view>
+    </form>
+    <block wx:else>
+      <view class="label">公开关键词</view>
+      <text class="reading">{{view.plan.keywords || '尚未设置'}}</text>
+      <button class="link wide" data-section="plan" bindtap="editSchedule" disabled="{{busy || loading || scheduleEditor}}">编辑或启停计划</button>
+    </block>
+  </view>
+  <view class="card review">
+    <view class="heading">情报关联与变化规则</view>
+    <view class="small">仅将选中的已发布公司档案和最多 3 条本人有效确认记忆提供给情报模型。私有背景不进入公开搜索，也不能代替网页证据。</view>
+    <form wx:if="{{scheduleEditor.section === 'association'}}" bindsubmit="saveScheduleAssociation">
+      <view class="between line">公司档案<switch name="company" checked="{{view.association.company}}" disabled="{{busy || loading}}"/></view>
+      <view class="between line">本人确认记忆<switch name="memories" checked="{{view.association.memories}}" disabled="{{busy || loading}}"/></view>
+      <view class="label">变化规则</view>
+      <picker name="rule" range="{{view.labels}}" value="{{scheduleEditor.rule}}" bindchange="pickScheduleRule" disabled="{{busy || loading}}">
+        <view class="field between">{{view.labels[scheduleEditor.rule]}}<image src="/assets/right.svg"/></view>
+      </picker>
+      <view class="small">保存关联会改变授权版本，已启用的计划需重新审阅并确认。不会自动开启扫描。</view>
+      <view class="between">
+        <button class="link" bindtap="cancelScheduleEdit" disabled="{{busy || loading}}">取消</button>
+        <button class="primary" form-type="submit" disabled="{{busy || loading}}">保存关联</button>
+      </view>
+    </form>
+    <block wx:else>
+      <view class="line">公司档案：{{view.association.company ? '已授权' : '不使用'}} · 确认记忆：{{view.association.memories ? '已授权' : '不使用'}}</view>
+      <view>{{view.labels[view.association.rule]}} · 版本 {{view.association.version}}</view>
+      <button class="link wide" data-section="association" bindtap="editSchedule" disabled="{{busy || loading || scheduleEditor}}">编辑关联与规则</button>
+    </block>
+    <view class="small">常规判断沿用原规则。本次证据对照要求用不同网页的前后引文核实事实变化。</view>
+    <view class="small">跨周期事实基线首次采样仅建基线，不提醒。之后仅比较同站点、主体、指标、期间和单位下发布时间更晚的数值变化。</view>
+  </view>
+  <view wx:if="{{scheduleEditor}}" class="info">刷新或离开会清除未保存的修改。</view>
+  <view class="label">采集历史 · 共 {{view.total}} 条</view>
+  <view wx:if="{{!view.rows.length}}" class="empty">本页暂无采集记录</view>
+  <view wx:for="{{view.rows}}" wx:key="id" class="card list">
+    <view class="small">{{item.time}}（本机）</view>
+    <view class="reading">{{item.state}}</view>
+    <view wx:if="{{item.sources}}" class="small">公开来源 {{item.sources}} 条</view>
+  </view>
+</block>

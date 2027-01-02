@@ -172,6 +172,12 @@ class IntelligenceAssociationInput(Version):
     confirmed: bool = Field(default=False, strict=True)
 
 
+class TopicReview(Input):
+    version: int = Field(strict=True, ge=1)
+    decision: Literal["accept", "dismiss"]
+    confirmed: bool = Field(strict=True)
+
+
 class TopicInput(Input):
     text: str = Field(min_length=1, max_length=500)
     enabled: bool = True
@@ -199,4 +205,9 @@ class DiagnosticSubmit(DiagnosticInput):
 
 
 class DeleteAccountInput(Input):
+    # 注销是不可逆的身份确认。密码必须与注册、登录时的原始字符串逐字一致，
+    # 不能套用普通表单去首尾空白的规则，否则既会拒绝正确密码，也会误接受
+    # 附加空格的错误输入。仅对该单字段请求关闭裁剪，仍继承拒绝额外字段的限制。
+    model_config = ConfigDict(str_strip_whitespace=False)
+
     confirmation_password: str = Field(min_length=1, max_length=256)

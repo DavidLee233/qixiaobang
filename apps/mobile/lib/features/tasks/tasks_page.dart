@@ -3,6 +3,8 @@
 import 'package:flutter/material.dart';
 import '../../core/resource.dart';
 import '../../core/desktop.dart';
+import '../../core/meeting_audio.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import '../../core/app_theme.dart';
 import '../../core/phone_list_page.dart';
 import '../../core/phone_ui.dart';
@@ -190,13 +192,17 @@ class _TasksState extends State<TasksPage> {
                     subtitle:
                         Text('在「我的」上传 PCM WAV 文件，创建任务时按会议顺序选择音频。录音与回听请使用手机端。'),
                   ),
+                if (meeting && !microphoneSupported)
+                  const Text('浏览器无法安全录音。$webMeetingFallback'),
+                if (meeting && !playbackSupported)
+                  const Text('当前浏览器不支持 WAV 回听，可使用手机端。'),
                 if (meeting && phone) ...[
                   PhoneMeetingBanner(
                     record: () => record(c, m),
                     recordLong: () => recordLong(c, m),
                   ),
                   const SizedBox(height: 20),
-                ] else if (meeting && !nativeDesktop)
+                ] else if (meeting && !nativeDesktop && audioDraftsSupported)
                   Card(
                       color: const Color(0xff24272d),
                       child: Padding(
@@ -210,13 +216,16 @@ class _TasksState extends State<TasksPage> {
                                     foregroundColor: const Color(0xffe7d6b1)),
                                 onPressed: () => record(c, m),
                                 icon: const Icon(Icons.mic),
-                                label: const Text('录制会议音频')),
+                                label: Text(microphoneSupported
+                                    ? '录制会议音频'
+                                    : '检查会议录音草稿')),
                             TextButton.icon(
                                 style: TextButton.styleFrom(
                                     foregroundColor: const Color(0xffe7d6b1)),
                                 onPressed: () => recordLong(c, m),
                                 icon: const Icon(Icons.multitrack_audio),
-                                label: const Text('长会议与后台分段录音')),
+                                label: const Text(
+                                    kIsWeb ? '长会议分段录音' : '长会议与后台分段录音')),
                           ]))),
                 if (phone)
                   PhoneTaskFilters(
@@ -280,7 +289,9 @@ class _TasksState extends State<TasksPage> {
                                                               detail.data))
                                                   ? detail.data['result']
                                                   : null),
-                                          if (meeting && !nativeDesktop)
+                                          if (meeting &&
+                                              !nativeDesktop &&
+                                              playbackSupported)
                                             for (var segment = 0;
                                                 segment <
                                                     audioCount(detail.data);

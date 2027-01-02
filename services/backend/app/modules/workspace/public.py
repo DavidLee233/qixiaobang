@@ -52,6 +52,11 @@ def enqueue_saved_message(store: Store, role: str, message_id: str) -> None:
     if not settings or settings[0]["status"] != "active":
         return
     data = settings[0]["data"]
+    # 关注候选不依赖记忆写入模式，也不代表已取得扫描、模型或联网授权。
+    if data.get("enabled") is True and data.get("auto_extract") is True:
+        from .topic_candidates import collect
+
+        collect(store, message_id)
     if not data.get("auto_extract") or data.get("memory_mode") not in ("review", "automatic"):
         return
     from app.modules.memory_candidates.public import enqueue

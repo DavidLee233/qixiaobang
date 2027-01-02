@@ -1,10 +1,14 @@
 // ignore_for_file: deprecated_member_use
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../core/resource.dart';
 import '../../core/widgets.dart';
+import '../../core/web_download.dart';
 import 'meeting_lifecycle_model.dart';
 import 'meeting_lifecycle_repository.dart';
 import 'meeting_memory_page.dart';
@@ -253,6 +257,20 @@ class _MeetingLifecycleExportPageState extends State<MeetingLifecycleExportPage>
         return;
       }
       if (share) {
+        if (kIsWeb) {
+          // 服务端已核对 meeting.txt 和 UTF-8 内容。按文件交付，避免纯
+          // 文本分享在不支持 Web Share 时将私有正文放进 mailto 地址。
+          bool active() =>
+              mounted &&
+              model.active &&
+              model.preview == shown &&
+              ModalRoute.of(context)?.isCurrent == true;
+          final result = await const WebDownload().deliver(
+              'meeting.txt', utf8.encode(shown),
+              active: active, mimeType: 'text/plain', shareTitle: '会议导出');
+          if (mounted && active()) await inform(context, result.message);
+          return;
+        }
         if (!buttonContext.mounted) return;
         final box = buttonContext.findRenderObject() as RenderBox?;
         final result = await SharePlus.instance.share(ShareParams(
@@ -288,6 +306,7 @@ class _MeetingLifecycleExportPageState extends State<MeetingLifecycleExportPage>
           appBar: AppBar(title: const Text('会议导出预览')),
           body: ListView(padding: const EdgeInsets.all(20), children: [
             const Text('请核对是否包含不希望对外提供的内容。复制或系统分享后，已导出的副本无法撤回；不会自动发送。'),
+            if (kIsWeb) const Text('浏览器无法分享文件时将尝试下载 meeting.txt。'),
             if (model.busy) const LinearProgressIndicator(),
             if (model.error != null) Text(model.error!),
             if (model.preview != null)

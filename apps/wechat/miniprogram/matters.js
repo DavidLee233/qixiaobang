@@ -1,4 +1,4 @@
-// 微信在线经营事项只读取本人可见的摘要、决策卡和快照，写入仅限当前决策人处理。
+// 微信在线经营事项的读取与决策人处理。作者写入复用本模块的详情投影和权限检查。
 // 视图不接收原始响应。历史条目只提供索引，展开时重新请求该版本，撤权后不回退缓存。
 const { check } = require('./api')
 
@@ -138,4 +138,4 @@ async function decide(api, id, body, requestKey) {
   return view
 }
 
-module.exports = { labels, outcomes, matterList, readMatter, decision, decide }
+module.exports = { labels, outcomes, kinds, matterList, matterDetail, readMatter, decision, decide }

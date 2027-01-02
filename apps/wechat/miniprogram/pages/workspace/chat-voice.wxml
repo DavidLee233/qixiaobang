@@ -1,0 +1,42 @@
+<view wx:if="{{voiceReadError}}" class="card">
+  <view>无法读取本机转写记录，请检查微信存储。仍可手动输入问题。</view>
+  <button class="link wide" bindtap="recheckChatVoice" disabled="{{busy}}">重查本机记录</button>
+</view>
+<button wx:elif="{{!chatVoice}}" class="link wide" bindtap="startChatVoice"
+  disabled="{{busy || loading || chatConfirming || taskDraft}}">录制短语音（最多 60 秒）</button>
+<view wx:else class="card list">
+  <block wx:if="{{chatVoice === 'recorded'}}">
+    <view>短语音 {{chatVoiceTime}} · {{busy ? '正在上传 ' + chatVoiceProgress + '%' : '仅在本机'}}</view>
+    <button class="link wide" bindtap="previewChatVoice" disabled="{{busy}}">{{voicePreview ? '停止试听' : '本机试听'}}</button>
+    <button class="primary wide" bindtap="uploadChatVoice" disabled="{{busy}}">上传原音</button>
+    <view class="small">上传会占用文件容量，另行确认后才会转写。</view>
+  </block>
+  <block wx:elif="{{chatVoice === 'uploaded'}}">
+    <view>原音已上传 · {{chatVoiceTime}}</view>
+    <button class="primary wide" bindtap="confirmChatVoice" disabled="{{busy}}">确认转写</button>
+  </block>
+  <block wx:elif="{{chatVoice === 'lookup' || chatVoice === 'broken'}}">
+    <view>{{chatVoiceStatus}}</view>
+    <block wx:if="{{chatVoice === 'lookup'}}">
+      <button class="link wide" bindtap="queryChatVoice" data-mode="status" disabled="{{busy}}">查询原任务状态</button>
+      <block wx:if="{{voiceTask.executionVersion}}">
+        <view class="small">执行版本 {{voiceTask.executionVersion}} · {{voiceTask.usageState || '用量待查询'}}</view>
+        <button wx:if="{{voiceTask.retryable}}" class="link" bindtap="actChatVoice" data-id="{{voiceTask.id}}" data-version="{{voiceTask.version}}" data-execution="{{voiceTask.executionVersion}}" data-action="retry" disabled="{{busy}}">重试原任务</button>
+        <button wx:if="{{voiceTask.cancellable}}" class="link" bindtap="actChatVoice" data-id="{{voiceTask.id}}" data-version="{{voiceTask.version}}" data-execution="{{voiceTask.executionVersion}}" data-action="cancel" disabled="{{busy}}">取消原任务</button>
+        <button class="link" bindtap="actChatVoice" data-id="{{voiceTask.id}}" data-version="{{voiceTask.version}}" data-execution="{{voiceTask.executionVersion}}" data-action="usage" disabled="{{busy}}">查看转写用量</button>
+        <include src="task-usage.wxml"/>
+      </block>
+      <button class="primary wide" bindtap="queryChatVoice" disabled="{{busy}}">查询并填入问题</button>
+    </block>
+    <view class="small">可在本机用原账号重进此对话查询。填入后清除本机记录，不自动发问。</view>
+    <button class="link" bindtap="recheckChatVoice" disabled="{{busy}}">重查本机记录</button>
+  </block>
+  <block wx:else>
+    <view>{{chatVoice === 'running' ? '录音中 ' + chatVoiceTime : (chatVoice === 'permission' || chatVoice === 'starting' ? '正在准备录音' : '正在结束录音')}}</view>
+    <button wx:if="{{chatVoice === 'running'}}" class="primary wide" bindtap="finishChatVoice">结束录音</button>
+  </block>
+  <button class="link danger" bindtap="discardChatVoice"
+    disabled="{{busy && (chatVoice === 'recorded' || chatVoice === 'uploaded' || chatVoice === 'lookup')}}">
+    {{chatVoice === 'lookup' || chatVoice === 'broken' ? '清除本机转写记录' : '放弃短语音'}}
+  </button>
+</view>

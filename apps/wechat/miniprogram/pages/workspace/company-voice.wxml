@@ -1,0 +1,19 @@
+<button wx:if="{{!companyVoice}}" class="link" data-key="{{item.key}}" data-step="{{companyStep}}"
+  bindtap="startCompanyVoice" disabled="{{busy || companyConfirming}}">语音录入 · 最多 60 秒</button>
+<view wx:elif="{{companyVoiceKey === item.key}}" class="card chosen">
+  <view class="label">{{item.label}} · {{companyVoiceTime}}</view>
+  <view class="small">仅追加到此处，核对后手动保存。切后台或离页会丢失本次录入。</view>
+  <button wx:if="{{companyVoice === 'running'}}" class="primary" bindtap="finishCompanyVoice">结束录音</button>
+  <button wx:elif="{{companyVoice === 'recorded'}}" class="primary" bindtap="uploadCompanyVoice" disabled="{{busy}}">{{busy ? '上传中 ' + companyVoiceProgress + '%' : '上传原音到文件管理'}}</button>
+  <button wx:elif="{{companyVoice === 'uploaded'}}" class="primary" bindtap="confirmCompanyVoice" disabled="{{busy}}">确认转写</button>
+  <block wx:elif="{{companyVoice === 'lookup' || companyVoice === 'preview'}}">
+    <view class="info">{{companyVoiceStatus}}</view>
+    <button wx:if="{{companyVoice === 'lookup'}}" class="primary" bindtap="queryCompanyVoice" disabled="{{busy}}">查询原任务</button>
+    <block wx:else>
+      <text class="reading" selectable="{{true}}">{{companyVoiceText}}</text>
+      <button class="primary" bindtap="appendCompanyVoice" disabled="{{busy}}">确认追加到{{item.label}}</button>
+    </block>
+  </block>
+  <view wx:else class="small">{{companyVoice === 'permission' ? '正在申请麦克风权限' : '正在准备录音或检查原音'}}</view>
+  <button class="link" bindtap="discardCompanyVoice" disabled="{{busy && (companyVoice === 'recorded' || companyVoice === 'uploaded' || companyVoice === 'lookup' || companyVoice === 'preview')}}">放弃语音填入</button>
+</view>

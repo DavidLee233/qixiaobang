@@ -1,9 +1,11 @@
 // ignore_for_file: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:share_plus/share_plus.dart';
 import '../../core/desktop.dart';
 import '../../core/desktop_save.dart';
+import '../../core/web_download.dart';
 
 import 'meeting_delivery_model.dart';
 import 'meeting_delivery_repository.dart';
@@ -79,13 +81,22 @@ class _MeetingDeliveryPageState extends State<MeetingDeliveryPage>
           !identical(generationPreview, model.preview)) {
         return;
       }
+      bool active() =>
+          mounted &&
+          model.active &&
+          identical(generationPreview, model.preview) &&
+          ModalRoute.of(context)?.isCurrent == true;
+      if (kIsWeb) {
+        final result = await const WebDownload().deliver('meeting.pdf', value,
+            active: active, mimeType: 'application/pdf', shareTitle: '会议纪要');
+        if (mounted && active()) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(result.message)));
+        }
+        return;
+      }
       if (nativeDesktop) {
-        await saveDesktopCopy('meeting.pdf', value,
-            active: () =>
-                mounted &&
-                model.active &&
-                identical(generationPreview, model.preview) &&
-                ModalRoute.of(context)?.isCurrent == true);
+        await saveDesktopCopy('meeting.pdf', value, active: active);
         return;
       }
       await SharePlus.instance.share(ShareParams(files: [
@@ -209,7 +220,9 @@ class _MeetingDeliveryPageState extends State<MeetingDeliveryPage>
                           : null,
                       icon: const Icon(Icons.picture_as_pdf_outlined),
                       label: const Text('保存或分享 PDF'))),
-              const Text('PDF 使用系统保存/分享菜单，不代表已送达他人。链接撤销或到期后，已导出的副本仍可能保留。'),
+              const Text(kIsWeb
+                  ? '浏览器无法分享 PDF 时将尝试下载。链接撤销或到期后，导出的副本仍可能保留。'
+                  : 'PDF 使用系统保存/分享菜单，不代表已送达他人。链接撤销或到期后，已导出的副本仍可能保留。'),
             ]));
       });
 }

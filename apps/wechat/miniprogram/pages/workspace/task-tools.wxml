@@ -1,0 +1,69 @@
+<form wx:if="{{taskDraft}}" class="card" bindsubmit="createTask">
+  <view class="title">新建{{taskDraft.item}} · 核对来源</view>
+  <text class="reading">{{taskDraft.label}}</text>
+  <input class="field" name="title" maxlength="100" placeholder="填写{{taskDraft.item}}标题" disabled="{{busy}}"/>
+  <view class="between">
+    <button class="link" bindtap="closeTask" disabled="{{busy}}">取消</button>
+    <button class="primary" form-type="submit" disabled="{{busy}}">确认来源并创建</button>
+  </view>
+</form>
+<view wx:if="{{(shareDraft || publicLink) && (tab !== 2 || view.sourceVersion)}}" class="card">
+  <view class="title">{{publicLink ? '公开链接 · 有效 ' + publicDays + ' 天' : '公开内容预览'}}</view>
+  <view wx:if="{{shareDraft && tab === 1}}" class="between">
+    <text>公开逐字稿（默认关闭）</text>
+    <switch checked="{{shareDraft.body.include_transcript}}" bindchange="changePublicTranscript" disabled="{{busy || loading}}"/>
+  </view>
+  <view wx:if="{{shareDraft && tab === 0}}" class="between">
+    <text>有效期</text>
+    <button wx:for="{{shareDurations}}" wx:key="*this" class="{{(shareDraft.days || 1) === item ? 'primary' : 'link'}}"
+      bindtap="chooseShareDays" data-days="{{item}}" disabled="{{busy || loading}}">{{item}} 天</button>
+  </view>
+  <text selectable="{{true}}" class="reading">{{publicLink || shareDraft.content}}</text>
+  <view wx:if="{{publicLink}}" class="small">请长按复制，离开后不再显示链接。可在「我的分享」撤销。</view>
+  <view wx:elif="{{shareDraft.body.message_ids}}" class="small">共 {{shareDraft.body.message_ids.length}} 条，按对话顺序展示。持链接者无需登录即可阅读以上消息。</view>
+  <view wx:else class="small">持链接者无需登录即可查阅。{{tab === 1 ? (shareDraft.body.include_transcript ? '此次包含逐字稿。' : '此次不含逐字稿。') : ''}}</view>
+  <view class="between">
+    <button class="link" bindtap="closeShare" disabled="{{busy}}">关闭</button>
+    <button wx:if="{{shareDraft}}" class="primary" bindtap="publishShare" disabled="{{busy}}">生成 {{shareDraft.days || 1}} 天链接</button>
+  </view>
+</view>
+<view wx:if="{{detail === 'item' && (tab === 1 || tab === 2) && view.item.version && !view.item.unverified}}" class="card">
+  <view wx:if="{{tab === 1 && view.item.audioSegments}}">
+    <view class="between">
+      <picker wx:if="{{view.item.audioSegments.length > 1}}" range="{{view.item.audioSegments}}" value="{{view.item.audioIndex}}"
+        data-id="{{itemId}}" data-version="{{view.item.version}}" bindchange="selectMeetingPart" disabled="{{busy}}">
+        <view class="link">第 {{view.item.audioIndex + 1}} 段 / 共 {{view.item.audioSegments.length}} 段 ▾</view>
+      </picker>
+      <view wx:else class="label">会议原音</view>
+      <button wx:if="{{!listening}}" class="link" disabled="{{busy}}" data-id="{{itemId}}" data-version="{{view.item.version}}"
+        data-index="{{view.item.audioIndex}}" bindtap="listenMeetingPart">回听原音</button>
+      <view wx:else class="small">{{listening.state}}</view>
+    </view>
+    <view wx:if="{{listening}}" class="between">
+      <button wx:if="{{listening.state === '播放中' || listening.state === '已暂停'}}" class="link" bindtap="toggleMeetingAudio">{{listening.state === '播放中' ? '暂停回听' : '继续回听'}}</button>
+      <button class="link" bindtap="stopMeetingAudio">停止回听</button>
+    </view>
+  </view>
+  <form wx:if="{{tab === 1 && view.item.state !== 'running' && view.item.state !== 'queued' && view.item.state !== 'unknown'}}" bindsubmit="renameMeeting">
+    <input class="field" name="title" maxlength="100" value="{{view.item.title}}" disabled="{{busy}}"/>
+    <button class="link" form-type="submit" disabled="{{busy}}">保存新名称（旧分享失效）</button>
+  </form>
+  <picker wx:if="{{view.item.locations}}" range="{{view.item.locations}}" bindchange="locateTaskBlock"
+    data-id="{{itemId}}" data-version="{{view.item.version}}" data-execution="{{view.item.executionVersion}}" disabled="{{busy || loading}}">
+    <view class="field between">定位章节、片段或来源<image src="/assets/right.svg"/></view>
+  </picker>
+  <view wx:if="{{view.item.executionVersion}}" class="small">执行版本 {{view.item.executionVersion}} · {{view.item.usageState || '用量待查询'}}</view>
+  <button wx:if="{{view.item.retryable}}" class="link" bindtap="taskAction" data-id="{{itemId}}" data-version="{{view.item.version}}" data-execution="{{view.item.executionVersion}}" data-action="retry" disabled="{{busy}}">重试任务</button>
+  <button wx:if="{{view.item.cancellable}}" class="link" bindtap="taskAction" data-id="{{itemId}}" data-version="{{view.item.version}}" data-execution="{{view.item.executionVersion}}" data-action="cancel" disabled="{{busy}}">取消任务</button>
+  <button wx:if="{{view.item.executionVersion}}" class="link" bindtap="showTaskUsage" data-id="{{itemId}}" data-version="{{view.item.version}}" data-execution="{{view.item.executionVersion}}" disabled="{{busy || loading}}">查看分阶段用量</button>
+  <include src="task-usage.wxml"/>
+  <button wx:if="{{tab === 2}}" class="link" bindtap="openArchive" disabled="{{busy}}">{{view.sourceVersion ? '归档与历史版本' : '查看历史版本'}}</button>
+  <block wx:if="{{tab === 1 && view.sourceVersion && !shareDraft && !publicLink}}">
+    <block wx:if="{{view.item.state === 'succeeded' && view.sourceVersion === view.item.version && !meetingPdf}}">
+      <include src="meeting-memory.wxml"/>
+    </block>
+    <include src="meeting-export.wxml"/>
+  </block>
+  <button wx:if="{{view.sourceVersion && !meetingPdf && !meetingText}}" class="link" bindtap="openShareComposer" disabled="{{busy}}">预览并分享当前版本</button>
+  <button wx:if="{{tab === 1 && !view.item.cancellable && view.item.state !== 'unknown'}}" class="link danger" bindtap="taskAction" data-id="{{itemId}}" data-action="delete" disabled="{{busy}}">删除会议</button>
+</view>

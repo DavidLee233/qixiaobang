@@ -657,8 +657,8 @@ class Accounting:
         rows = self.store.charges(task_id)
         active = [row for row in rows if row.state in OPEN]
         # 显式重试复用 task_id，但新租约的预算与旧尝试相互独立。旧超时通知
-        # 不得释放新一轮的任一阶段。无租约的宿主清理和领取失败时的未绑定
-        # 后续阶段仍需正常收尾，不能仅按 token 过滤整个阶段组。
+        # 不得释放新一轮已绑定其它租约的阶段组。不能只按 token 过滤：宿主
+        # 清理、领取失败、转写已结但回写时来源撤回，都要释放未绑定的后续阶段。
         if not active or (token is not None and any(row.lease_token not in (None, token) for row in active)):
             return next((row.state for row in reversed(rows) if row.lease_token == token), None)
         self.budget.lock()

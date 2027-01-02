@@ -1,4 +1,5 @@
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
@@ -6,6 +7,7 @@ import '../../core/api.dart';
 import '../../core/desktop.dart';
 import '../../core/desktop_save.dart';
 import '../../core/resource.dart';
+import '../../core/web_download_button.dart';
 import '../matters/matter_widgets.dart';
 import 'action_evidence.dart';
 import 'action_repository.dart';
@@ -159,11 +161,18 @@ class _EvidenceTileState extends State<EvidenceTile> {
         Text('附件　${widget.file.name} · ${evidenceSize(widget.file.size)}'),
         SelectableText('SHA-256　${widget.file.digest}',
             style: Theme.of(context).textTheme.bodySmall),
-        TextButton.icon(
-          onPressed: downloading ? null : _download,
-          icon: const Icon(Icons.download_outlined),
-          label: Text(downloading ? '正在下载…' : '授权下载'),
-        ),
+        if (kIsWeb)
+          WebDownloadButton(
+            widget.repository.evidenceDownload(widget.actionId, widget.file),
+            key: ValueKey((widget.repository, widget.actionId, widget.file)),
+            authorized: () => widget.repository.active,
+          )
+        else
+          TextButton.icon(
+            onPressed: downloading ? null : _download,
+            icon: const Icon(Icons.download_outlined),
+            label: Text(downloading ? '正在下载…' : '授权下载'),
+          ),
         if (message case final text?) Text(text),
       ]);
 }

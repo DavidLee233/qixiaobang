@@ -1,0 +1,36 @@
+<view class="card chosen">
+  <view class="label">私有来源 · {{authorDraft.sources.length}} / 12</view>
+  <view class="small">按添加顺序关联，仅本人可见。手填的事实和出处会随卡片共享。</view>
+  <view wx:for="{{authorDraft.sources}}" wx:key="index" class="between line">
+    <view class="grow">{{index + 1}}. {{item.label}} · V{{item.version}} {{item.title || ''}}<view class="small">{{item.id}}</view></view>
+    <button class="link" data-group="sources" data-index="{{index}}" data-kind="{{item.kind}}" data-id="{{item.id}}"
+      data-version="{{item.version}}" bindtap="changeCardRows" disabled="{{busy || sourcePicker.checking}}">移除关联</button>
+  </view>
+  <view wx:if="{{authorDraft.sources.length >= 12}}" class="small line">已达上限，移除后可继续添加。</view>
+  <button wx:elif="{{!sourcePicker}}" class="link wide" data-kind="meeting" bindtap="browseCardSources" disabled="{{busy}}">＋ 添加任务来源</button>
+  <block wx:if="{{sourcePicker}}">
+    <view class="between line">
+      <button class="{{sourcePicker.kind === 'meeting' ? 'primary' : 'link'}}" data-kind="meeting" bindtap="browseCardSources">会议</button>
+      <button class="{{sourcePicker.kind === 'report' ? 'primary' : 'link'}}" data-kind="report" bindtap="browseCardSources">报告</button>
+      <button class="{{sourcePicker.kind === 'intelligence' ? 'primary' : 'link'}}" data-kind="intelligence" bindtap="browseCardSources">情报</button>
+    </view>
+    <view wx:if="{{sourcePicker.loading}}" class="small">正在读取本人已完成的任务…</view>
+    <view wx:elif="{{sourcePicker.error}}" class="info alert">{{sourcePicker.error}}</view>
+    <view wx:elif="{{!sourcePicker.rows.length}}" class="small line">本页暂无可选任务。</view>
+    <view wx:for="{{sourcePicker.rows}}" wx:key="id" class="between line">
+      <view class="grow">{{item.title}} · V{{item.version}}<view class="small">{{item.id}}</view></view>
+      <button class="link" data-index="{{index}}" data-kind="{{item.kind}}" data-id="{{item.id}}" data-version="{{item.version}}"
+        data-serial="{{sourcePicker.serial}}" bindtap="appendCardSource"
+        disabled="{{busy || item.linked || sourcePicker.checking || authorDraft.sources.length >= 12}}">{{item.linked ? '已关联' : sourcePicker.checking === item.id ? '核对中' : '追加'}}</button>
+    </view>
+    <view class="between line">
+      <button class="link" data-serial="{{sourcePicker.serial}}" data-delta="{{-1}}" bindtap="pageCardSources" disabled="{{sourcePicker.loading || sourcePicker.page <= 1}}">上一页</button>
+      <text class="small">第 {{sourcePicker.page}} 页</text>
+      <button class="link" data-serial="{{sourcePicker.serial}}" data-delta="{{1}}" bindtap="pageCardSources" disabled="{{sourcePicker.loading || sourcePicker.page >= sourcePicker.pages}}">下一页</button>
+    </view>
+    <view class="between">
+      <button class="link" data-serial="{{sourcePicker.serial}}" data-delta="{{0}}" bindtap="pageCardSources" disabled="{{sourcePicker.loading}}">刷新本页</button>
+      <button class="link" bindtap="closeCardSources">收起选择</button>
+    </view>
+  </block>
+</view>

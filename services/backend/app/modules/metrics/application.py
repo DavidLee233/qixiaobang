@@ -12,7 +12,7 @@ from app.modules.workspace.matter_sources import intelligence_signal
 from .domain import evaluate, analyze, draft
 from .infrastructure import Repository, MetricError
 from .models import Metric, Origin
-from .schemas import Create, Update, Analysis, Generate
+from .schemas import Create, Update, Analysis, Generate, Observation
 
 DEFINITION = ("name", "direction", "period_start", "period_end", "unit")
 VALUES = ("target", "actual", "threshold", "source")
@@ -53,6 +53,25 @@ class Metrics:
         if record.version != version:
             raise MetricError(409, "metric_changed", "指标已更新，请刷新后重新核对")
         return record
+
+    def observe(self, identifier: str, body: Observation) -> dict[str, Any]:
+        """业务系统推送实绩。以指定历史版还原不可由来源改写的字段，再复用
+        save 的幂等及上锁后版本校验：重投原包可读回，迟到的新事件不会覆盖人工作业。
+        """
+        self.repo.authorize(write=True)
+        base = self.repo.at_version(identifier, body.version)
+        if (body.unit, body.period_start, body.period_end) != (base.unit, base.period_start, base.period_end):
+            raise MetricError(409, "metric_scope_mismatch", "单位或期间不匹配，请核对数据来源")
+        update = Update(
+            target=base.target,
+            threshold=base.threshold,
+            actual=body.actual,
+            version=body.version,
+            confirmed=body.confirmed,
+            source=body.source,
+            request_key=body.request_key,
+        )
+        return self.save(identifier, update)
 
     def save(self, identifier: str | None, body: Create | Update) -> dict[str, Any]:
         """新建固化周期和口径；调整只追加数值版本。重试返回现状，不重复写入历史。"""

@@ -85,7 +85,8 @@ class ReportDeliveryRepository {
       if (generation != _generation || cancel.isCancelled) {
         throw ApiFailure('报告交付请求已取消，请重新预览所选版本。');
       }
-      if (response.statusCode != (path.endsWith('/shares') ? 201 : 200)) {
+      if (response.isRedirect ||
+          response.statusCode != (path.endsWith('/shares') ? 201 : 200)) {
         throw const FormatException('Invalid report delivery status');
       }
       return response;

@@ -1,0 +1,57 @@
+<block wx:if="{{view}}">
+  <block wx:if="{{companyMode === 'profile'}}">
+    <view class="heading">{{view.profile.version ? '已发布 · V' + view.profile.version : '企业档案尚未发布'}}</view>
+    <view class="info">企业资料完整度 {{view.profile.percent}}% · 我的岗位：{{view.position || '未填写'}}</view>
+    <view wx:if="{{view.draft}}" class="card chosen">
+      <view class="label">管理员共享草稿 · V{{view.draft.version}} · {{view.draft.percent}}%</view>
+      <view class="small">{{view.draft.version > view.profile.origin ? '有尚未发布的修改' : '可分步保存，发布后对本企业成员可见'}}</view>
+      <view class="between">
+        <button class="primary" data-step="{{view.draft.step}}" bindtap="editCompany" disabled="{{busy}}">{{view.draft.version ? '继续编辑' : '开始填写'}}</button>
+        <button class="link" wx:if="{{view.draft.version}}" bindtap="reviewCompany" disabled="{{busy}}">核对草稿</button>
+      </view>
+    </view>
+    <view wx:else class="small">仅企业管理员可编辑草稿和发布档案。</view>
+  </block>
+  <block wx:elif="{{companyMode === 'edit' && view.draft}}">
+    <view class="heading">第 {{companyStep}} / 4 步 · {{view.draft.sections[companyStep - 1].title}}</view>
+    <view class="small">草稿 V{{view.draft.version}} · 发布只需企业全称与行业。请在切到后台前保存本步。</view>
+    <view class="between line">
+      <button wx:for="{{view.draft.sections}}" wx:key="number" class="{{companyStep === item.number ? 'primary' : 'link'}}" data-step="{{item.number}}" bindtap="editCompany" disabled="{{busy || companyConfirming || companyVoice}}">{{item.number}}</button>
+    </view>
+    <form bindsubmit="saveCompany">
+      <view wx:for="{{companyFields}}" wx:key="key">
+        <view class="label">{{item.label}}{{item.required ? ' · 发布必填' : ''}}</view>
+        <textarea id="company-{{item.key}}" class="field" name="{{item.key}}" value="{{item.value}}" maxlength="4000" data-key="{{item.key}}" data-step="{{companyStep}}"
+          placeholder="{{item.key === 'website' ? '含 HTTP 或 HTTPS 的完整网址' : item.key === 'founded_year' ? '四位年份' : '填写' + item.label}}"
+          disabled="{{busy || companyVoice || companyConfirming}}" bindinput="companyChanged" adjust-position="{{false}}" bindfocus="keyboardChange" bindkeyboardheightchange="keyboardChange" bindblur="blur"/>
+        <include src="company-voice.wxml"/>
+      </view>
+      <view class="between actions">
+        <button wx:if="{{companyStep > 1}}" class="link" data-step="{{companyStep - 1}}" bindtap="editCompany" disabled="{{busy || companyConfirming || companyVoice}}">上一步</button>
+        <button class="primary" form-type="submit" disabled="{{busy || companyConfirming || companyVoice}}">{{companyStep === 4 ? '保存并核对' : '保存并下一步'}}</button>
+      </view>
+      <button class="link wide" bindtap="reviewCompany" disabled="{{companyDirty || busy || companyConfirming || companyVoice}}">核对已保存草稿</button>
+    </form>
+  </block>
+  <block wx:elif="{{companyMode === 'review' && view.draft}}">
+    <view class="heading">核对草稿 V{{view.draft.version}} · {{view.draft.percent}}%</view>
+    <view class="info">以下内容将对本企业成员可见。空白字段也将替换原内容，个人岗位不发布。</view>
+  </block>
+  <block wx:if="{{companyMode === 'review' || (companyMode === 'profile' && view.profile.version)}}">
+    <view wx:for="{{companyMode === 'review' ? view.draft.sections : view.profile.sections}}" wx:key="number" class="card list">
+      <view class="between">
+        <view class="title">{{item.number}} · {{item.title}}</view>
+        <button wx:if="{{companyMode === 'review'}}" class="link" bindtap="editCompany" data-step="{{item.number}}" disabled="{{busy}}">修改</button>
+      </view>
+      <view wx:for="{{item.fields}}" wx:for-item="field" wx:key="key">
+        <view class="small line">{{field.label}}</view>
+        <text class="reading" selectable="{{true}}">{{field.value || '未填写'}}</text>
+      </view>
+    </view>
+  </block>
+  <block wx:if="{{companyMode === 'review' && view.draft}}">
+    <view wx:if="{{!view.draft.complete}}" class="info">请先在第一步补齐企业全称和行业。</view>
+    <view wx:elif="{{view.draft.version <= view.profile.origin}}" class="info">该草稿已经发布。</view>
+    <button wx:else class="primary wide list" disabled="{{busy || companyConfirming}}" bindtap="publishCompany">核对无误，发布企业档案</button>
+  </block>
+</block>

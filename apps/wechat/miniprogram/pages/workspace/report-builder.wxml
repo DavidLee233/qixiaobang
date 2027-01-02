@@ -1,0 +1,37 @@
+<block wx:if="{{view}}">
+  <view class="card">
+    <view class="title">选择原始消息</view>
+    <view class="small">可跨对话选取本人消息，刷新或离开后需重选。</view>
+    <view wx:if="{{view.picker.conversation}}" class="between">
+      <text class="grow">{{view.picker.conversation.title}}</text>
+      <button class="link" data-step="back" disabled="{{busy}}" bindtap="browseReport">换个对话</button>
+    </view>
+    <view wx:if="{{!view.picker.rows.length}}" class="empty">本页没有可选来源</view>
+    <view wx:for="{{view.picker.rows}}" wx:key="id" class="line">
+      <text class="reading">{{item.title}}</text>
+      <button wx:if="{{view.picker.conversation}}" class="link" data-id="{{item.id}}" data-index="{{index}}" data-action="add" disabled="{{busy}}" bindtap="selectReport">加入来源</button>
+      <button wx:else class="link" data-id="{{item.id}}" data-index="{{index}}" data-step="open" disabled="{{busy}}" bindtap="browseReport">选消息</button>
+    </view>
+    <view wx:if="{{view.picker.pages > 1 || view.picker.number > 1}}" class="between">
+      <button class="link" data-step="-1" disabled="{{busy || view.picker.number <= 1}}" bindtap="browseReport">上一页</button>
+      <text>第 {{view.picker.number}} 页</text>
+      <button class="link" data-step="1" disabled="{{busy || view.picker.number >= view.picker.pages}}" bindtap="browseReport">下一页</button>
+    </view>
+  </view>
+  <view class="label">报告来源 · {{view.selected.length}} / 24</view>
+  <view wx:for="{{view.selected}}" wx:key="id" class="card">
+    <view class="small">{{index + 1}} · {{item.origin}} · 版本 {{item.version}}</view>
+    <text class="reading">{{item.title}}</text>
+    <view class="between">
+      <button class="link" data-action="up" data-index="{{index}}" data-id="{{item.id}}" bindtap="selectReport" disabled="{{busy || !index}}">上移</button>
+      <button class="link" data-action="remove" data-index="{{index}}" data-id="{{item.id}}" bindtap="selectReport" disabled="{{busy}}">移除</button>
+    </view>
+  </view>
+  <form bindsubmit="submitReport">
+    <view class="label">报告标题</view>
+    <input class="field" name="title" placeholder="例如：季度经营复盘" maxlength="100" disabled="{{busy}}"/>
+    <view class="label">分章大纲（可选）</view>
+    <textarea class="field" name="outline" maxlength="3215" placeholder="每行一个章节名，共 2 至 16 章" disabled="{{busy}}"/>
+    <button class="primary wide" form-type="submit" disabled="{{busy || !view.selected.length}}">核对并生成报告</button>
+  </form>
+</block>

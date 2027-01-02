@@ -8,6 +8,14 @@ abstract interface class LongUploadLease {
   Future<void> end();
 }
 
+/// 浏览器没有后台运行许可。页面在失焦时撤销本次授权并取消在途请求。
+class ForegroundUploadLease implements LongUploadLease {
+  @override
+  Future<bool> begin(void Function() onExpired) async => true;
+  @override
+  Future<void> end() async {}
+}
+
 class NativeLongUploadLease implements LongUploadLease {
   static const channel = MethodChannel('qxb/long_meeting_upload');
   static int _serial = 0;

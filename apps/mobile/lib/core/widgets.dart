@@ -221,7 +221,13 @@ mixin WorkspaceSync<T extends StatefulWidget> on State<T>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _reloadVisible();
+    if (state != AppLifecycleState.resumed) return;
+    if (!model.recheckOnResume) {
+      _reloadVisible();
+    } else if (mounted && !model.saving && ModalRoute.of(context)?.isCurrent == true) {
+      // 返回前台时可能已经撤权，不沿用五秒缓存或后台尚未完成的旧请求。
+      model.load();
+    }
   }
 
   @override

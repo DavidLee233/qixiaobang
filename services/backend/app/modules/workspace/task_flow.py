@@ -34,6 +34,8 @@ def selected_provider(kind: str) -> str | None:
 class TaskFlow:
     def __init__(self, session: Session, actor: Principal, workspace: Workspace):
         self.workspace = workspace
+        self._session, self._actor = session, actor
+        self._alerts: dict[str, str] | None = None
         self.access = TaskExecutionAccess(session, actor)
         self.execution = TaskExecution(session, actor, self.access)
 
@@ -94,6 +96,18 @@ class TaskFlow:
         外部服务、不改变read_at；SQL/存储故障继续抛出，不能伪装成权限失效。
         """
         data = row["data"]
+        if data.get("kind") == "metric_risk":
+            # 每个请求只查一次当前风险，降权、修正或跨期时旧通知立即失效。
+            from app.modules.metrics.public import alert_keys
+
+            if self._alerts is None:
+                self._alerts = alert_keys(self._session, self._actor)
+            if row["id"] not in self._alerts or row["status"] != "active":
+                return {
+                    **row,
+                    "status": "cancelled",
+                    "data": {"available": False, "title": "指标提醒已失效", "read_at": data.get("read_at")},
+                }
         if data.get("kind") != "intelligence":
             # 旧工作区通知没有派生成果依赖，保留原有正文/已读操作并补统一
             # 可用性字段；不能因新增情报校验让已有通知全部变为不可操作。

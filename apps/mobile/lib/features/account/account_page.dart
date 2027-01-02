@@ -18,6 +18,7 @@ import '../model_admin/model_admin_page.dart';
 import '../capability_admin/capability_admin_page.dart';
 import 'account_model.dart';
 import 'workspace_pages.dart';
+import 'topic_candidates.dart';
 import 'topic_status.dart';
 import 'intelligence_automation_page.dart';
 import 'intelligence_association_page.dart';
@@ -238,11 +239,11 @@ class _CollectionState extends State<WorkspaceCollection> {
   Widget build(BuildContext context) {
     final shares = widget.kind == 'shares';
     return DataPage(
+      key: ValueKey((widget.kind, widget.repository)),
       title: shares ? '我的分享' : '情报哨兵',
-      model: ResourceModel(
-        widget.repository,
-        shares ? '/shares' : '/intelligence/topics',
-      ),
+      model: shares
+          ? ResourceModel(widget.repository, '/shares')
+          : TopicListModel(widget.repository),
       content: (c, m) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -326,15 +327,22 @@ class _CollectionState extends State<WorkspaceCollection> {
               child: const Text('查看推送记录'),
             ),
             TextButton(
-              onPressed: () => Navigator.push(
-                c,
-                MaterialPageRoute<void>(
-                  builder: (_) =>
-                      IntelligenceSettingsPage(repository: widget.repository),
-                ),
-              ),
+              onPressed: m.saving
+                  ? null
+                  : () async {
+                      await Navigator.push(
+                        c,
+                        MaterialPageRoute<void>(
+                          builder: (_) => IntelligenceSettingsPage(
+                              repository: m.repository),
+                        ),
+                      );
+                      // 关闭任一开关会清空待确认项，返回时重新核对服务端列表。
+                      if (c.mounted) await m.load();
+                    },
               child: const Text('总开关与授权设置'),
             ),
+            if (m is TopicListModel) TopicCandidates(m),
           ],
           if (rows(m.data).isEmpty)
             const Padding(padding: EdgeInsets.all(32), child: Text('暂无记录')),
@@ -592,7 +600,7 @@ class SettingsPage extends StatelessWidget {
             ),
             ListTile(
                 title: const Text('版本与更新'),
-                subtitle: const Text('查看安装版本并检查更新'),
+                subtitle: Text(releaseHint),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () {
                   final shared = ReleaseScope.maybeOf(context);
@@ -607,8 +615,7 @@ class SettingsPage extends StatelessWidget {
                 }),
             ModelAdminEntry(session: session),
             CapabilityAdminEntry(session: session),
-            const ListTile(
-              title: Text('企小帮'), subtitle: Text('企业经营决策工作台')),
+            const ListTile(title: Text('企小帮'), subtitle: Text('企业经营决策工作台')),
           ],
         ),
       );

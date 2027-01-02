@@ -28,7 +28,10 @@ class MainActivity : FlutterActivity() {
     private fun permitted(): Boolean =
         (Build.VERSION.SDK_INT < 33 ||
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) &&
-            manager().areNotificationsEnabled()
+            manager().areNotificationsEnabled() &&
+            // 任务提醒渠道可被单独禁用。此时 notify 也可能正常返回，不能据此报成功。
+            (Build.VERSION.SDK_INT < 26 ||
+                manager().getNotificationChannel(channelId)?.importance != NotificationManager.IMPORTANCE_NONE)
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -42,7 +45,10 @@ class MainActivity : FlutterActivity() {
                 when (call.method) {
                     "permission" -> reply.success(permitted())
                     "requestPermission" -> {
-                        if (Build.VERSION.SDK_INT < 33 || permitted()) reply.success(permitted())
+                        // 已有运行时权限但系统或渠道关闭时，重复弹窗不能解除该设置。
+                        if (Build.VERSION.SDK_INT < 33 ||
+                            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
+                            reply.success(permitted())
                         else if (permissionReply != null) reply.error("busy", "授权请求正在处理", null)
                         else {
                             permissionReply = reply

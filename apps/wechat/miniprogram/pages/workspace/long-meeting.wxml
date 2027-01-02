@@ -1,0 +1,82 @@
+<block wx:if="{{longOrder}}">
+  <include src="long-meeting-order.wxml"/>
+</block>
+<view wx:elif="{{longImport}}" class="card chosen">
+  <view class="label">{{longImport}}</view>
+  <button class="link wide" bindtap="cancelLongImport">取消导入</button>
+</view>
+<view wx:else class="card chosen">
+  <view class="between">
+    <view class="title">{{segmented || (!recording && longDraft) ? '长会议 · 本机草稿' : '现场会议录音'}}</view>
+    <text wx:if="{{recording}}">{{recordTime}} / 05:00</text>
+  </view>
+  <block wx:if="{{recording}}">
+    <view class="small" wx:if="{{segmented}}">第 {{(longDraft ? longDraft.parts.length : 0) + 1}} 段 · 每约 5 分钟保存并换段。取消只放弃当前段。</view>
+    <view class="small" wx:else>单段最多 5 分钟，切到后台将丢弃本次录音。</view>
+    <view wx:if="{{backgroundMeeting}}" class="info">本次已允许后台录音。系统可能中断，结束后授权失效。</view>
+    <view class="label">{{recording === 'running' ? '正在录音' : recording === 'paused' ? '已暂停' : recording === 'permission' ? '等待麦克风授权' : recording === 'starting' ? '正在启动' : recording === 'pausing' ? '正在暂停' : recording === 'resuming' ? '正在继续' : '正在结束录音'}}</view>
+    <view class="between">
+      <button class="link danger" bindtap="cancelRecording">取消录音</button>
+      <button wx:if="{{recording === 'running'}}" class="link" bindtap="pauseRecording">暂停</button>
+      <button wx:if="{{recording === 'paused'}}" class="link" bindtap="resumeRecording">继续</button>
+      <button wx:if="{{recording === 'running' || recording === 'paused'}}" class="primary" bindtap="finishRecording">结束</button>
+    </view>
+    <button wx:if="{{segmented && recording === 'running' && (!longDraft || longDraft.parts.length < 23)}}" class="link wide" bindtap="splitRecording">保存本段并继续录音</button>
+    <block wx:if="{{segmented}}">
+      <view class="small">已上传 {{longDraft ? longDraft.ready : 0}} 段。仅在前台上传，切到后台会停止上传，返回后可重新授权或手动续传。</view>
+      <view wx:if="{{longProgress}}" class="info">{{longProgress}}</view>
+      <button wx:if="{{longAuto || recording === 'running' || recording === 'paused'}}" class="link wide" bindtap="toggleLongAuto">{{longAuto ? '停止自动上传' : '允许本次自动上传已完成段'}}</button>
+    </block>
+  </block>
+  <block wx:else>
+    <view wx:if="{{!longDraft || (!longDraft.title && !longDraft.broken)}}" class="small">请先征得参会人同意。长会议每约 5 分钟保存到本机，最多 24 段。默认切后台停录，换段可能有短暂停顿。后台录音受微信和系统限制，未完成段可能丢失。</view>
+    <block wx:if="{{longDraft}}">
+      <view wx:if="{{longDraft.broken}}" class="info alert">本机录音清单不可用，请刷新核对或清理草稿。</view>
+      <block wx:else>
+        <view class="label">共 {{longDraft.parts.length}} 段 · {{longDraft.seconds}} 秒 · 已上传 {{longDraft.ready}} 段</view>
+        <view wx:for="{{longDraft.parts}}" wx:key="number" class="line">
+          <view class="small">第 {{item.number}} 段 · {{item.seconds}} 秒 · {{item.done ? '已上传' : item.missing ? '文件缺失' : '待上传'}}</view>
+          <view wx:if="{{listening && listening.number === item.number}}">
+            <view class="small">{{listening.remote ? '线上原音' : '本机原音'}} · {{listening.state}}</view>
+            <view class="between">
+              <button wx:if="{{listening.state === '播放中' || listening.state === '已暂停'}}" class="link" bindtap="toggleMeetingAudio">{{listening.state === '播放中' ? '暂停回听' : '继续回听'}}</button>
+              <button class="link" bindtap="stopMeetingAudio">停止回听</button>
+            </view>
+          </view>
+          <view wx:else class="between">
+            <button wx:if="{{item.saved}}" class="link" data-index="{{index}}" bindtap="playSavedMeeting" disabled="{{busy || loading}}">回听本机</button>
+            <button wx:if="{{item.done && (!longDraft.title || longDraft.created)}}" class="link" data-index="{{index}}" bindtap="playUploadedMeeting" disabled="{{busy || loading}}">回听已上传</button>
+          </view>
+        </view>
+        <view wx:if="{{longProgress}}" class="info">{{longProgress}}</view>
+        <button wx:if="{{longAuto}}" class="link wide" bindtap="toggleLongAuto">停止自动上传，稍后续传</button>
+        <view wx:if="{{longDraft.missing}}" class="info alert">缺少原音，无法完整上传。不会跳过缺失段创建会议。</view>
+        <view wx:elif="{{longDraft.created}}">
+          <view class="label">{{longDraft.title}} · 已创建</view>
+          <button class="primary wide" bindtap="openLongMeeting" disabled="{{busy || loading}}">查看会议</button>
+        </view>
+        <block wx:else>
+          <button wx:if="{{!longDraft.title && longDraft.parts.length < 24}}" class="link wide" bindtap="startLongMeeting" disabled="{{busy || loading}}">继续录下一段（仅前台）</button>
+          <button wx:if="{{longDraft.ready < longDraft.parts.length}}" class="primary wide" bindtap="uploadLongMeeting" disabled="{{busy || loading}}">上传或续传全部分段</button>
+          <form wx:else bindsubmit="createLongMeeting">
+            <view class="label">按录制顺序创建会议</view>
+            <input class="field" name="title" maxlength="100" placeholder="会议标题" value="{{longDraft.title}}" disabled="{{busy || !!longDraft.title}}"/>
+            <button class="primary wide" form-type="submit" disabled="{{busy || loading}}">{{longDraft.title ? '按原请求重试建会' : '创建会议'}}</button>
+          </form>
+        </block>
+      </block>
+      <button class="link danger wide" bindtap="eraseLongMeeting" disabled="{{busy || loading}}">删除本机草稿</button>
+    </block>
+    <block wx:else>
+      <view class="small">单段录完可主动保存为 24 小时本机草稿。长会议已保存的分段可由同一账号恢复，默认不自动上传。</view>
+      <view class="between line">
+        <button wx:if="{{view}}" class="link" bindtap="startRecording" disabled="{{busy || loading}}">单段录音</button>
+        <button class="primary" bindtap="startLongMeeting" disabled="{{busy || loading}}">长会议（仅前台）</button>
+      </view>
+      <view class="small">导入单轨 PCM16 WAV、M4A、AAC 或 MP3，最多 100 MiB、2 小时。压缩录音需微信支持解码，导入期间请保持前台。</view>
+      <button class="link wide" bindtap="importLongMeeting" disabled="{{busy || loading}}">导入录音并自动分段</button>
+    </block>
+    <button wx:if="{{!longDraft || (!longDraft.broken && !longDraft.title && !longDraft.missing && longDraft.parts.length < 24)}}" class="link wide" bindtap="startBackgroundMeeting" disabled="{{busy || loading}}">{{longDraft ? '继续长会议' : '开始长会议'}}（尝试后台录音）</button>
+    <button class="link wide" bindtap="openLongOrder" disabled="{{busy || loading}}">从已上传音频排序建会</button>
+  </block>
+</view>

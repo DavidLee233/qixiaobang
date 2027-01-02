@@ -39,10 +39,8 @@ class Repository:
                 {"key": f"metric:{self.tenant}:{key}"},
             )
 
-    def page(self, page: int, size: int, risk: str | None, *, latest_period: bool = False) -> dict[str, Any]:
-        """以同一语句快照计算总览和列表。先取各期间最新版，再取各序列最新一期。
-        风险筛选不得把已修正的早期红灯带回列表；空页也必须带回总体计数。
-        """
+    def _periods(self) -> Any:
+        """列表、驾驶舱和主动提醒共用一个口径：先取每期最新版，再取每系列最近一期。"""
         ranked = (
             select(
                 Metric.id,
@@ -71,6 +69,21 @@ class Repository:
             .where(ranked.c.revision == 1)
             .cte()
         )
+        return current
+
+    def alerts(self) -> dict[str, str]:
+        """一次查询仅投影预警行的编号、版本、级别；提醒不加载实绩或来源。"""
+        current = self._periods().c
+        rows = self.session.execute(
+            select(current.id, current.version, current.risk).where(
+                current.period == 1, current.risk.in_(("critical", "warning"))
+            )
+        )
+        return {f"{identifier}:{version}": risk for identifier, version, risk in rows}
+
+    def page(self, page: int, size: int, risk: str | None, *, latest_period: bool = False) -> dict[str, Any]:
+        """同一快照筛选并计算总体计数；历史修正不得使旧风险重新出现在当前驾驶舱。"""
+        current = self._periods()
         match = current.c.risk == risk if risk else true()
         # 驾驶舱展示的是健康总览中的当期红灯，不能用指标中心的历史风险
         # 列表截取前几条冒充。先确定每个序列的最新一期，再筛风险和分页。
@@ -130,6 +143,17 @@ class Repository:
         ).first()
         if prior and (prior.unit, prior.direction) != (unit, direction):
             raise MetricError(409, "metric_definition", "同名指标的单位和方向需保持一致")
+
+    def at_version(self, identifier: str, version: int) -> Metric:
+        """历史版本只追加；在已授权的企业内精确读取来源指定的口径。"""
+        row = self.session.scalar(
+            select(Metric).where(
+                Metric.tenant_id == self.tenant, Metric.id == identifier, Metric.version == version
+            )
+        )
+        if row is None:
+            raise MetricError(404, "metric_version_missing", "指定指标版本不可用")
+        return row
 
     def revisions(self, identifier: str, *, latest: bool = False) -> list[Metric]:
         stmt = (

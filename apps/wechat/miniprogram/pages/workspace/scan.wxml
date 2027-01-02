@@ -1,0 +1,88 @@
+<block wx:if="{{view && detail === 'scanResult'}}">
+  <view class="card list">
+    <view class="title">{{view.item.title}}</view>
+    <view>{{view.item.label}}</view>
+    <view wx:if="{{view.item.usage}}" class="small">{{view.item.usage}}</view>
+    <view wx:if="{{view.result.usage}}" class="small">{{view.result.usage}}</view>
+    <view wx:if="{{view.result.generated}}" class="small">生成时间：{{view.result.generated}}</view>
+  </view>
+  <block wx:if="{{view.result}}">
+    <view class="card list" wx:if="{{view.result.judgment.length}}">
+      <view class="title">变化判断</view>
+      <view wx:for="{{view.result.judgment}}" wx:key="*this" class="small">{{item}}</view>
+    </view>
+    <view wx:if="{{view.result.noUpdate}}" class="info">本次没有新的可核验变化。仅限本次来源，仍可能产生用量。</view>
+    <view wx:for="{{view.result.items}}" wx:key="position" class="card list">
+      <view class="small">变化 {{index + 1}}</view>
+      <text class="reading" selectable="{{true}}">{{item.summary}}</text>
+      <text wx:for="{{item.lines}}" wx:for-item="line" wx:for-index="lineIndex" wx:key="lineIndex" class="reading">{{line}}</text>
+    </view>
+    <view class="card list">
+      <view class="title">本次事实来源</view>
+      <text wx:for="{{view.result.sources}}" wx:key="*this" class="reading">{{item}}</text>
+      <block wx:if="{{view.result.backgrounds.length}}">
+        <view class="title">关联背景（不作为事实依据）</view>
+        <text wx:for="{{view.result.backgrounds}}" wx:key="*this" class="reading">{{item}}</text>
+      </block>
+    </view>
+  </block>
+  <view wx:else class="empty">暂无可查看的完整结果，请刷新核对任务状态。</view>
+</block>
+<block wx:elif="{{view && detail === 'scan' && view.draft}}">
+  <form class="card list" bindsubmit="submitScan">
+    <view class="title">手动扫描</view>
+    <view class="small">只处理选中的本人原始输入，不触发公开搜索或定时扫描。按现有授权关联背景，有去重后的新变化才提醒。</view>
+    <view>{{view.draft.policy.rule}} · {{view.draft.policy.background}}</view>
+    <view class="label">已启用的关注方向</view>
+    <view class="small" wx:for="{{view.draft.policy.topics}}" wx:key="id">{{item.title}}</view>
+    <input id="scan-title" class="field" name="title" placeholder="扫描标题（1 至 100 字）" maxlength="100" disabled="{{busy}}"
+      adjust-position="{{false}}" bindfocus="keyboardChange" bindkeyboardheightchange="keyboardChange" bindblur="blur"/>
+    <view class="title">已选 {{view.draft.selected.length}} / 16 条 · {{view.draft.bytes}} / 65536 字节</view>
+    <view wx:for="{{view.draft.selected}}" wx:key="id" class="list">
+      <view class="small">{{index + 1}}. {{item.conversation.title}}</view>
+      <text class="reading">{{item.title}}</text>
+      <view class="between">
+        <button class="link" bindtap="pickScan" data-action="up" data-id="{{item.id}}" data-version="{{item.version}}" disabled="{{!index || busy}}">上移</button>
+        <button class="link danger" bindtap="pickScan" data-action="remove" data-id="{{item.id}}" data-version="{{item.version}}" disabled="{{busy}}">移除</button>
+      </view>
+    </view>
+    <button class="primary wide" form-type="submit" disabled="{{busy || !view.draft.selected.length}}">确认选材并创建扫描</button>
+    <button class="link" bindtap="backScan" disabled="{{busy}}">放弃选材，返回历史</button>
+  </form>
+  <view class="card list">
+    <view class="title">{{view.draft.picker.conversation ? view.draft.picker.conversation.title : '选择本人对话'}}</view>
+    <button wx:if="{{view.draft.picker.conversation}}" class="link" data-step="back" bindtap="browseScan" disabled="{{busy}}">换一个对话</button>
+    <view wx:if="{{!view.draft.picker.rows.length}}" class="empty">本页暂无可选内容</view>
+    <view wx:for="{{view.draft.picker.rows}}" wx:key="id" class="list">
+      <block wx:if="{{view.draft.picker.conversation}}">
+        <text class="reading">{{item.title}}</text>
+        <button class="link" bindtap="pickScan" data-action="add" data-id="{{item.id}}" data-version="{{item.version}}" disabled="{{busy}}">选择这条输入</button>
+      </block>
+      <button wx:else class="link wide" bindtap="browseScan" data-step="open" data-id="{{item.id}}" disabled="{{busy}}">{{item.title}}</button>
+    </view>
+    <view wx:if="{{view.draft.picker.pages > 1 || view.draft.picker.number > 1}}" class="between">
+      <button class="link" bindtap="browseScan" data-step="-1" disabled="{{busy || view.draft.picker.number <= 1}}">上一页</button>
+      <view class="small">第 {{view.draft.picker.number}} 页</view>
+      <button class="link" bindtap="browseScan" data-step="1" disabled="{{busy || view.draft.picker.number >= view.draft.picker.pages}}">下一页</button>
+    </view>
+  </view>
+</block>
+<block wx:elif="{{view && detail === 'scan'}}">
+  <button class="primary wide" bindtap="startScan" disabled="{{busy || loading}}">选择对话，创建手动扫描</button>
+  <view class="heading">扫描历史</view>
+  <view class="chips">
+    <button wx:for="{{view.filters}}" wx:key="key" class="chip {{scanFilter === item.key ? 'on' : ''}}"
+      data-status="{{item.key}}" bindtap="filterScan" disabled="{{busy || loading}}">{{item.label}}</button>
+  </view>
+  <view wx:if="{{!view.rows.length}}" class="empty">本页暂无扫描记录</view>
+  <view wx:for="{{view.rows}}" wx:key="id" class="card list">
+    <view class="title">{{item.title}}</view>
+    <view>{{item.label}}</view>
+    <view class="small">{{item.when}} {{item.usage}}</view>
+    <button class="link wide" bindtap="openScanResult" data-id="{{item.id}}" data-version="{{item.version}}" disabled="{{busy || loading}}">{{item.readable ? '查看完整结果' : '核对任务状态'}}</button>
+    <view class="between" wx:if="{{item.retryable || item.cancellable}}">
+      <button wx:if="{{item.retryable}}" class="link" data-action="retry" data-id="{{item.id}}" data-version="{{item.version}}" bindtap="actScan" disabled="{{busy || loading}}">按原来源重试</button>
+      <button wx:if="{{item.cancellable}}" class="link danger" data-action="cancel" data-id="{{item.id}}" data-version="{{item.version}}" bindtap="actScan" disabled="{{busy || loading}}">取消任务</button>
+    </view>
+  </view>
+</block>

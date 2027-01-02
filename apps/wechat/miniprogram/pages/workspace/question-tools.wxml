@@ -1,0 +1,3 @@
+<picker range="{{questionTemplates}}" bindchange="insertQuestion" disabled="{{busy || loading || chatVoice || chatConfirming}}">
+  <view class="row between line"><text class="link">插入问题模板</text><text class="small">仅追加到草稿</text></view>
+</picker>

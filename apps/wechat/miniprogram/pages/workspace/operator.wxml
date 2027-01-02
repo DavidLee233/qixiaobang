@@ -1,0 +1,33 @@
+<view wx:if="{{view}}">
+  <view class="title">{{view.heading}}</view>
+  <view class="info">平台共用配置 · 保存不发起诊断或试发。凭据不回显，不要将密码写进说明或审核依据。</view>
+  <block wx:if="{{operatorSelected < 0}}">
+    <view wx:if="{{!view.rows.length}}" class="empty">本页没有记录</view>
+    <button wx:for="{{view.rows}}" wx:key="rowKey" class="card list wide" bindtap="selectOperator"
+      data-index="{{index}}" data-serial="{{view.serial}}" disabled="{{busy || loading}}">
+      <view class="reading">{{item.title}}</view>
+      <view class="small reading" wx:if="{{item.description}}">{{item.description}}</view>
+    </button>
+  </block>
+  <view wx:else class="card">
+    <view class="title">{{view.form.title}}</view>
+    <view class="small reading">{{view.form.description}}</view>
+    <view class="reading" wx:if="{{view.form.preview}}">{{view.form.preview}}</view>
+    <button wx:if="{{operatorRetry}}" class="primary wide" bindtap="retryOperator" disabled="{{busy}}">按原内容重试结案</button>
+    <form wx:elif="{{view.form.editable}}" bindsubmit="submitOperator" data-index="{{operatorSelected}}" data-serial="{{view.serial}}">
+      <view wx:for="{{view.form.fields}}" wx:key="name" class="line">
+        <view class="label">{{item.label}}</view>
+        <switch wx:if="{{item.type === 'flag'}}" name="{{item.name}}" checked="{{item.checked}}" disabled="{{busy}}"/>
+        <radio-group wx:elif="{{item.type === 'choice'}}" name="{{item.name}}">
+          <view wx:for="{{item.choices}}" wx:for-item="option" wx:key="id" class="reading">
+            <radio value="{{option.id}}" checked="{{item.value === option.id}}" disabled="{{busy}}">{{option.text}}</radio>
+          </view>
+        </radio-group>
+        <input wx:elif="{{item.type === 'secret'}}" class="field" password="{{true}}" name="{{item.name}}" maxlength="{{item.max}}" disabled="{{busy}}"/>
+        <textarea wx:elif="{{item.type === 'note'}}" class="field" name="{{item.name}}" value="{{item.value}}" maxlength="{{item.max}}" auto-height="{{true}}" disabled="{{busy}}"/>
+        <input wx:else class="field" name="{{item.name}}" value="{{item.value}}" maxlength="{{item.max}}" type="{{item.type}}" disabled="{{busy}}"/>
+      </view>
+      <button class="primary wide" form-type="submit" disabled="{{busy}}">核对并确认</button>
+    </form>
+  </view>
+</view>

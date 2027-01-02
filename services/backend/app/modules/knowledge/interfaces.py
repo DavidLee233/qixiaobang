@@ -73,6 +73,10 @@ def get(document_id: str, knowledge: Service) -> Any:
     return {"data": call(knowledge.get, document_id)}
 
 
+# 微信原生请求使用 PUT 替换全部可编辑内容。与既有 PATCH 共用 DTO、身份和用例，
+# 不接收客户端提供的作者、企业或可见范围。服务端仍在同一请求事务中校验写权限
+# 和旧版本、记录修订并更新检索片段；失败整体回滚，迟到重试不能覆盖较新的修订。
+@router.put("/{document_id}", response_model=DocumentEnvelope, operation_id="replaceKnowledgeDocument")
 @router.patch("/{document_id}", response_model=DocumentEnvelope, operation_id="editKnowledgeDocument")
 def edit(document_id: str, body: EditDocument, knowledge: Service) -> Any:
     return {

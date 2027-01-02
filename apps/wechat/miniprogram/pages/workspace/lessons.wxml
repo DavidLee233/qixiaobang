@@ -71,9 +71,10 @@
   </block>
   <block wx:elif="{{detail === 'departments' && view}}">
     <view class="info">按成员编号分配部门。名称精确匹配，清空后仅可复用全企业范围的经验。</view>
+    <input class="field" value="{{departmentQuery}}" bindinput="filterDepartment" placeholder="搜索成员编号或部门" maxlength="40" disabled="{{busy}}"/>
     <view wx:if="{{!view.rows.length}}" class="empty">暂无可分配成员</view>
     <block wx:for="{{view.rows}}" wx:key="label">
-      <button class="card row" data-index="{{index}}" bindtap="selectDepartment" disabled="{{busy}}">
+      <button wx:if="{{!departmentHits || departmentHits[index]}}" class="card row" data-index="{{index}}" bindtap="selectDepartment" disabled="{{busy}}">
         <view class="grow">{{item.label}}<view class="small">{{item.department || '未分配'}} · V{{item.version}}</view></view>
         <text class="link">调整</text>
       </button>

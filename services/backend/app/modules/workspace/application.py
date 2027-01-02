@@ -10,6 +10,7 @@ import hashlib
 from datetime import timedelta
 from typing import Any, Callable
 
+from . import topic_candidates as candidates
 from .domain import CATEGORIES, company_step, completeness, instant, now, require
 from .ports import IdentityLifecycle, Store
 
@@ -172,10 +173,14 @@ class Workspace:
             "deleted" if title is None else "active",
         )
         if title is None:
+            candidates.clear(self.store, source_id=resource_id)
             # 同一锁下撤销快照并 tombstone 消息，公开访问仍会复查源状态。
-            for share in self.store.rows("Share", status="active"):
+            for share in self.store.rows("Share"):
                 if share["data"].get("conversation_id") == resource_id:
-                    self.store.change("Share", share["id"], share["version"], share["data"], "source_deleted")
+                    status = "source_deleted" if share["status"] == "active" else share["status"]
+                    self.store.change(
+                        "Share", share["id"], share["version"], {**share["data"], "messages": []}, status
+                    )
             for message in self.store.rows("Message", conversation_id=resource_id):
                 self.store.change("Message", message["id"], message["version"], {}, "deleted")
         return updated
@@ -425,6 +430,12 @@ class Workspace:
             return str(row["status"])
         return "expired" if instant(row["data"]["expires_at"]) <= now() else "active"
 
+    def _share_view(self, row: dict[str, Any]) -> dict[str, Any]:
+        # 历史失效链接也可能保留删除前的快照。列表及撤销重放只展示生命周期信息。
+        if self.share_status(row) != "active":
+            return {**row, "data": {**row["data"], "messages": []}}
+        return row
+
     def shares(self, status: str | None, number: int, size: int) -> dict[str, Any]:
         require(
             status in (None, "active", "revoked", "expired", "source_deleted"),
@@ -432,7 +443,10 @@ class Workspace:
             "invalid_status",
             "分享状态无效",
         )
-        rows = [{**row, "effective_status": self.share_status(row)} for row in self.store.rows("Share")]
+        rows = [
+            {**self._share_view(row), "effective_status": self.share_status(row)}
+            for row in self.store.rows("Share")
+        ]
         return page(
             list(reversed([row for row in rows if status is None or row["effective_status"] == status])),
             number,
@@ -442,7 +456,7 @@ class Workspace:
     def revoke_share(self, resource_id: str) -> dict[str, Any]:
         self.store.lock()
         row = self.store.get("Share", resource_id)
-        return (
+        return self._share_view(
             row
             if row["status"] != "active"
             else self.store.change("Share", resource_id, row["version"], row["data"], "revoked")
@@ -484,6 +498,8 @@ class Workspace:
         if "association" in current:
             values = {**values, "association": current["association"]}
         row = self.save("WatchSettings", values, version)
+        if not (values["enabled"] and values.get("auto_extract")):
+            candidates.clear(self.store)
         if not values["enabled"]:
             self.stop_intelligence()
         return row
@@ -549,8 +565,41 @@ class Workspace:
                 self.store.change("Notification", row["id"], row["version"], row["data"], "cancelled")
 
     def topics(self, number: int, size: int) -> dict[str, Any]:
-        rows = [row for row in self.store.rows("WatchTopic") if row["status"] != "deleted"]
-        return {**page(rows, number, size), "enabled_count": sum(row["status"] == "active" for row in rows)}
+        all_rows = self.store.rows("WatchTopic")
+        rows = [row for row in all_rows if row["status"] in candidates.FORMAL]
+        settings = self.watch_settings()["data"]
+        pending = (
+            [row for row in all_rows if row["status"] == "candidate"]
+            if settings["enabled"] and settings.get("auto_extract")
+            else []
+        )
+        return {
+            **page(rows, number, size),
+            "enabled_count": sum(row["status"] == "active" for row in rows),
+            "candidates": candidates.preview(self.store, pending),
+            "candidate_count": len(pending),
+        }
+
+    def review_topic(self, resource_id: str, version: int, decision: str, confirmed: bool) -> dict[str, Any]:
+        """本人作用域锁串行化确认、删源和撤权。手工同名保存会使旧候选失效。"""
+        self.writable()
+        require(
+            confirmed and decision in {"accept", "dismiss"},
+            422,
+            "confirmation_required",
+            "请明确确认此次操作",
+        )
+        row = self.store.get("WatchTopic", resource_id)
+        require(row["status"] == "candidate", 409, "candidate_closed", "候选已处理或失效，请刷新")
+        settings = self.watch_settings()["data"]
+        require(
+            settings["enabled"] and settings.get("auto_extract") is True,
+            409,
+            "extraction_disabled",
+            "已关闭关注提取",
+        )
+        require(candidates.source_title(self.store, row) is not None, 409, "source_unavailable", "来源已失效")
+        return candidates.decide(self.store, row, version, decision == "accept")
 
     def save_topic(
         self, text: str, enabled: bool, resource_id: str | None = None, version: int = 0
@@ -561,8 +610,9 @@ class Workspace:
         require(
             not any(
                 row["id"] != resource_id
-                and row["status"] != "deleted"
-                and row["data"]["text"].casefold() == normalized.casefold()
+                and row["status"] in candidates.FORMAL
+                and candidates.normalize(row["data"]["text"]).casefold()
+                == candidates.normalize(normalized).casefold()
                 for row in self.store.rows("WatchTopic")
             ),
             409,
@@ -571,15 +621,18 @@ class Workspace:
         )
         if resource_id:
             old = self.store.get("WatchTopic", resource_id)
-            require(old["status"] != "deleted", 404, "not_found", "关注方向已删除")
+            require(old["status"] in candidates.FORMAL, 404, "not_found", "关注方向不可用")
+            candidates.clear(self.store, text=normalized)
             return self.store.change(
                 "WatchTopic", resource_id, version, {"text": normalized}, "active" if enabled else "disabled"
             )
+        candidates.clear(self.store, text=normalized)
         return self.store.add("WatchTopic", {"text": normalized}, "active" if enabled else "disabled")
 
     def delete_topic(self, resource_id: str, version: int) -> dict[str, Any]:
         self.writable()
         row = self.store.get("WatchTopic", resource_id)
+        require(row["status"] in candidates.FORMAL, 404, "not_found", "关注方向不可用")
         return self.store.change("WatchTopic", resource_id, version, row["data"], "deleted")
 
     def notifications(self, unread: bool, number: int, size: int) -> dict[str, Any]:
@@ -588,7 +641,12 @@ class Workspace:
         visible = []
         for row in reversed(self.store.rows("Notification")):
             data = row["data"]
-            if data.get("kind") == "action_deadline" and row["status"] in ("cancelled", "deleted"):
+            if data.get("kind") == "metric_risk" and self.role != "admin":
+                continue
+            if data.get("kind") in ("action_deadline", "metric_risk") and row["status"] in (
+                "cancelled",
+                "deleted",
+            ):
                 continue
             if not unread or not data.get("read_at"):
                 visible.append(row)
@@ -628,6 +686,13 @@ class Workspace:
             )
         for kind in ("Share", "WatchSettings", "WatchTopic"):
             for row in self.store.rows(kind):
+                # 撤回不能把已删或未确认的方向变成可重新启用的正式方向。
+                if kind == "WatchTopic" and row["status"] not in candidates.FORMAL:
+                    if row["status"] in {"candidate", "dismissed"}:
+                        self.store.change(kind, row["id"], row["version"], {}, "deleted")
+                    continue
+                if kind == "Share" and row["status"] != "active":
+                    continue
                 status = "revoked" if kind == "Share" else "disabled"
                 data = (
                     {**row["data"], "enabled": False, "auto_extract": False}

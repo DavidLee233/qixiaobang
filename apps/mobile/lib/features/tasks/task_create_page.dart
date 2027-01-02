@@ -2,6 +2,8 @@
 import 'package:flutter/material.dart';
 import '../../core/api.dart';
 import '../../core/desktop.dart';
+import '../../core/meeting_audio.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import '../../core/resource.dart';
 import '../../core/widgets.dart';
 import 'meeting_audio_page.dart';
@@ -180,11 +182,15 @@ class _TaskCreateState extends State<TaskCreatePage> {
                   ? '创建会议任务'
                   : '创建报告任务')),
       body: ListView(padding: const EdgeInsets.all(20), children: [
-        Text(widget.meeting && nativeDesktop
-            ? '依次选择已上传且就绪的 PCM WAV，最多 24 段，按列表顺序转写。录音与回听请使用手机端。'
-            : widget.meeting
-                ? '可录制单段或长会议，在长会议页导入录音自动分段，或依次选择就绪 PCM WAV；最多 24 段，列表顺序就是会议时间线。上传和开始转写需分别确认。'
-                : '选择本人对话中的原始输入，最多 16 条；不会自动读取全部历史。'),
+        if (widget.meeting && kIsWeb)
+          Text(
+              '${microphoneSupported ? "可在前台录制单段或长会议。" : "浏览器无法安全录音。"}$webMeetingFallback 最多 24 段，按选择顺序转写。')
+        else
+          Text(widget.meeting && nativeDesktop
+              ? '依次选择已上传且就绪的 PCM WAV，最多 24 段，按列表顺序转写。录音与回听请使用手机端。'
+              : widget.meeting
+                  ? '可录制单段或长会议，在长会议页导入录音自动分段，或依次选择就绪 PCM WAV；最多 24 段，列表顺序就是会议时间线。上传和开始转写需分别确认。'
+                  : '选择本人对话中的原始输入，最多 16 条；不会自动读取全部历史。'),
         if (widget.intelligence)
           const Text(
               '按已启用的关注方向分析本次选材；有去重后的新变化才生成站内提醒。本页只分析所选来源，公开关键词与定时扫描请在情报哨兵另行配置。'),
@@ -217,17 +223,17 @@ class _TaskCreateState extends State<TaskCreatePage> {
         OutlinedButton(
             onPressed: saving || submissionUnknown || !active ? null : choose,
             child: const Text('选择来源')),
-        if (widget.meeting && !nativeDesktop)
+        if (widget.meeting && !nativeDesktop && audioDraftsSupported)
           OutlinedButton.icon(
               onPressed: saving || submissionUnknown || !active ? null : record,
               icon: const Icon(Icons.mic),
-              label: const Text('录音、试听并上传')),
-        if (widget.meeting && !nativeDesktop)
+              label: Text(microphoneSupported ? '录音、试听并上传' : '检查会议录音草稿')),
+        if (widget.meeting && !nativeDesktop && audioDraftsSupported)
           OutlinedButton.icon(
               onPressed:
                   saving || submissionUnknown || !active ? null : longRecord,
               icon: const Icon(Icons.multitrack_audio),
-              label: const Text('长会议与后台分段录音')),
+              label: const Text(kIsWeb ? '长会议分段录音' : '长会议与后台分段录音')),
         for (final item in selected)
           ListTile(
               title: Text('${item['label']}'),

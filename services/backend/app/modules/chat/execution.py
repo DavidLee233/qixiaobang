@@ -7,7 +7,7 @@
 """
 
 from dataclasses import dataclass, field
-from datetime import timedelta, timezone
+from datetime import datetime, timedelta, timezone
 import hashlib
 import json
 import os
@@ -37,6 +37,11 @@ from .source_config import source_config
 from .supplemental import POLL_LIMIT, POLL_SECONDS, SUPPLEMENT_BYTES, SourceFailure, initial_status
 
 
+# 首次发送和失联接管共用同一时长。片段可续更新任务时间，但不能延长尚未
+# 发起的首次请求许可；许可事务本身的提交等待也占用这段时间。
+WORKER_TIMEOUT = timedelta(seconds=120)
+
+
 def digest_context(messages: list[dict[str, str]]) -> str:
     """仅持久化上下文摘要作变更检测，不复制可能敏感的历史消息正文。"""
     return hashlib.sha256(json.dumps(messages, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
@@ -61,6 +66,8 @@ class ExecutionRepository:
         self.budget = UsageBudget(session, actor)
         self.evidence = Evidence(session, actor)
         self.files = DecisionFiles(session, actor)
+        # 仅本次许可事务向执行器交付的绝对截止时间；提交失败时调用方不得使用。
+        self.dispatch_deadline: datetime | None = None
 
     def quota(self, day: str) -> ChatQuota:
         """调用者必须处于platform_scope；幂等创建后行锁保证多worker/企业共享上限。"""
@@ -259,7 +266,7 @@ class ExecutionRepository:
                 if run.updated_at.tzinfo is None
                 else run.updated_at
             )
-            if updated < now() - timedelta(seconds=120):
+            if updated < now() - WORKER_TIMEOUT:
                 item = self.execution(run.id)
                 if (
                     item
@@ -647,6 +654,7 @@ class ExecutionRepository:
                 if run is not None:
                     run.updated_at = dispatched_at
                 self.s.flush()
+                self.dispatch_deadline = dispatched_at + WORKER_TIMEOUT
             return True
         except (WorkspaceError, VaultUnavailable):
             return False

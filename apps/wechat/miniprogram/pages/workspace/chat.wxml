@@ -1,0 +1,98 @@
+<block wx:if="{{!detail}}">
+  <form class="card list" bindsubmit="createChat">
+    <input class="field" name="title" maxlength="100" placeholder="给新对话起个标题" disabled="{{busy}}"/>
+    <button class="primary wide" form-type="submit" disabled="{{busy || loading}}">新建对话</button>
+  </form>
+  <view wx:if="{{!view.rows.length}}" class="empty">本页暂无历史对话</view>
+  <button wx:for="{{view.rows}}" wx:key="id" class="card row" data-index="{{index}}" bindtap="openItem" disabled="{{busy}}">
+    <view class="grow">{{item.title}}<view class="small">{{item.meta}}</view></view>
+    <image src="/assets/right.svg"/>
+  </button>
+</block>
+<block wx:else>
+  <view class="heading">{{view.item.title}}</view>
+  <form wx:if="{{chatEditing}}" bindsubmit="renameChat">
+    <input class="field" name="title" maxlength="100" value="{{view.item.title}}" disabled="{{busy}}"/>
+    <view class="between">
+      <button class="link" bindtap="editChatTitle" disabled="{{busy}}">取消</button>
+      <button class="primary" form-type="submit" disabled="{{busy}}">保存标题</button>
+    </view>
+  </form>
+  <view wx:elif="{{view.item.version && !chatRetry && !chatVoice && !sharePicking}}" class="between">
+    <button class="link" bindtap="editChatTitle" disabled="{{busy || chatConfirming}}">改名</button>
+    <button class="link danger" bindtap="deleteChat" disabled="{{busy || chatConfirming}}">删除对话</button>
+  </view>
+  <view wx:if="{{view.latestRun}}" class="card list">
+    <view>{{view.activeRun ? view.activeRun.label : view.latestRun.label}}</view>
+    <view wx:if="{{chatStreamNotice}}" class="small">{{chatStreamNotice}}</view>
+    <view class="between">
+      <button class="link" bindtap="reload" disabled="{{busy || chatRetry}}">刷新状态</button>
+      <button wx:if="{{view.activeRun ? view.activeRun.canStop : view.latestRun.canStop}}" class="link danger"
+        data-id="{{view.activeRun ? view.activeRun.id : view.latestRun.id}}" bindtap="stopChat"
+        disabled="{{busy || chatRetry}}">{{!view.activeRun ? '取消受限任务' : '停止生成'}}</button>
+    </view>
+  </view>
+  <view wx:if="{{!view.rows.length}}" class="empty">本页暂无消息</view>
+  <view wx:if="{{sharePicking}}" class="card list">
+    <view class="title">已选 {{shareCount}} / 100 条消息</view>
+    <view class="small">可翻页继续选择，按对话原顺序公开。完整预览最多 192 KiB。</view>
+    <view class="between">
+      <button class="link" bindtap="cancelMessageShare" disabled="{{busy || loading}}">取消多选</button>
+      <button class="primary" bindtap="previewMessageShare" disabled="{{!shareCount || busy || loading}}">预览已选消息</button>
+    </view>
+  </view>
+  <button wx:elif="{{view.rows.length && !shareDraft && !taskDraft && !chatVoice && !chatEditing && !chatRetry}}"
+    class="link wide" bindtap="startMessageShare" disabled="{{busy || loading || chatConfirming}}">多选分享</button>
+  <view wx:for="{{view.rows}}" wx:key="id" class="card list">
+    <view class="small">{{item.title}}</view>
+    <text selectable="{{true}}" class="reading">{{item.body}}</text>
+    <include src="message-source.wxml"/>
+    <block wx:for="{{view.runs}}" wx:for-item="run" wx:for-index="runIndex" wx:key="id">
+      <block wx:if="{{item.role === 'user' && run.messageId === item.id}}">
+        <view class="small">{{run.label}}</view>
+        <view wx:for="{{run.sourceLabels}}" wx:for-item="step" wx:key="*this" class="small">{{step}}</view>
+        <block wx:if="{{run.sourcedAnswer}}">
+          <view class="label">仅本次任务可见的回答</view>
+          <text class="reading">{{run.sourcedAnswer}}</text>
+          <view wx:if="{{run.citations.length}}" class="label">本次参考资料</view>
+          <view class="small" wx:for="{{run.citations}}" wx:for-item="ref" wx:key="*this">{{ref}}</view>
+        </block>
+        <block wx:if="{{chatUsage && chatUsage.id === run.id}}">
+          <view class="small">任务 {{run.id}} · 预留不等于结算，未知用量请勿重复提交。</view>
+          <view class="small" wx:for="{{chatUsage.lines}}" wx:for-item="line" wx:for-index="position" wx:key="position">{{line}}</view>
+          <button class="link" bindtap="closeChatUsage" disabled="{{busy}}">收起用量</button>
+        </block>
+        <button wx:else class="link" data-id="{{run.id}}" data-message="{{item.id}}" bindtap="showChatUsage"
+          disabled="{{busy || loading || chatVoice || chatConfirming}}">查看任务用量</button>
+      </block>
+    </block>
+    <button wx:if="{{sharePicking}}" class="link wide {{shareMarks[index] ? 'chosen' : ''}}"
+      bindtap="toggleShareMessage" data-index="{{index}}" data-id="{{item.id}}" disabled="{{busy || loading}}">
+      {{shareMarks[index] ? '已选 · 取消选择' : '选择这条消息'}}
+    </button>
+    <view wx:else class="between">
+      <button wx:if="{{item.source}}" class="link" bindtap="openMatters" data-index="{{index}}" disabled="{{busy}}">查看关联经营事项</button>
+      <button class="link" bindtap="openShareComposer" data-index="{{index}}" data-id="{{item.id}}"
+        disabled="{{busy || loading || chatVoice || taskDraft || chatEditing || chatRetry || chatConfirming}}">分享消息</button>
+    </view>
+    <button wx:if="{{!sharePicking && item.role === 'user' && item.version}}" class="link line" bindtap="composeTask" data-index="{{index}}" data-id="{{item.id}}" disabled="{{busy || loading || chatVoice}}">生成报告</button>
+  </view>
+  <view wx:if="{{chatPartial}}" class="card list">
+    <view class="small">企小帮 · 生成中，内容以最终答复为准</view>
+    <text class="reading">{{chatPartial}}</text>
+  </view>
+  <button wx:if="{{number < view.pages}}" class="link wide" bindtap="lastChatPage" disabled="{{busy}}">查看最新消息</button>
+  <button wx:if="{{sharePicking && shareCount}}" class="primary wide" bindtap="previewMessageShare"
+    disabled="{{busy || loading}}">预览已选 {{shareCount}} 条消息</button>
+  <button wx:if="{{chatRetry}}" class="primary wide" bindtap="retryChat" disabled="{{busy}}">按原问题重试</button>
+  <form wx:elif="{{view.item.version && !view.activeRun && !chatEditing && !sharePicking}}" bindsubmit="sendChat">
+    <label class="row"><switch name="stream" checked="{{true}}" disabled="{{busy}}"/>服务支持时边生成边显示</label>
+    <include src="question-tools.wxml"/>
+    <textarea id="chat-question" class="field" name="content" maxlength="20000" placeholder="输入经营问题" disabled="{{busy}}"
+      value="{{chatDraft}}" bindinput="editChatDraft"
+      adjust-position="{{false}}" bindfocus="keyboardChange" bindkeyboardheightchange="keyboardChange" bindblur="blur"/>
+    <include src="chat-voice.wxml"/>
+    <include src="chat-options.wxml"/>
+    <button class="primary wide" form-type="submit" disabled="{{busy || loading || chatConfirming || chatVoice || chatExternal}}">发送问题</button>
+  </form>
+</block>

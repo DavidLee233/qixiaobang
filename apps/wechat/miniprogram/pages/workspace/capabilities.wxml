@@ -1,0 +1,25 @@
+<block wx:if="{{view}}">
+  <button wx:if="{{view.operator}}" class="primary wide" bindtap="openOperator" disabled="{{busy || loading}}">平台运营中心</button>
+  <view class="between">
+    <button class="link {{catalogKind === 'skill' ? 'chosen' : ''}}" bindtap="openCatalog" data-kind="skill" data-manage="{{catalogManage}}" disabled="{{busy}}">企业技能</button>
+    <button class="link {{catalogKind === 'mcp' ? 'chosen' : ''}}" bindtap="openCatalog" data-kind="mcp" data-manage="{{catalogManage}}" disabled="{{busy}}">MCP 服务</button>
+  </view>
+  <view class="between">
+    <text class="title">{{catalogManage ? '企业授权管理' : '已授权目录'}}</text>
+    <button wx:if="{{view.admin}}" class="link" bindtap="openCatalog" data-kind="{{catalogKind}}" data-manage="{{!catalogManage}}" disabled="{{busy}}">{{catalogManage ? '返回成员目录' : '管理企业授权'}}</button>
+  </view>
+  <view class="info">{{catalogKind === 'mcp' ? '仅登记授权，工具执行未开放。' : '在对话里按次选择已授权的技能。'}}平台发布新版不会更换企业固定版本。</view>
+  <view wx:if="{{!view.rows.length}}" class="empty">本页暂无记录</view>
+  <view class="card list" wx:for="{{view.rows}}" wx:key="id">
+    <view class="title">{{item.title}} · {{item.available ? '可用' : item.live ? '未启用' : '平台已停用'}}</view>
+    <view class="reading">{{item.description}}</view>
+    <view class="small">平台推荐 V{{item.active}} · 企业{{item.enabled ? '已启用' : '未启用'}} · {{item.selected ? '固定 V' + item.selected : '未固定'}}</view>
+    <block wx:if="{{view.manage && view.admin}}">
+      <form wx:if="{{item.live}}" bindsubmit="configureCatalog" data-operation="pin" data-index="{{index}}" data-id="{{item.id}}" data-kind="{{catalogKind}}" data-version="{{item.version}}">
+        <input class="field" name="revision" type="number" maxlength="10" placeholder="填写要固定的版本号" disabled="{{busy}}"/>
+        <button class="primary wide" form-type="submit" disabled="{{busy}}">启用并固定版本</button>
+      </form>
+      <button wx:if="{{item.enabled}}" class="link danger wide" bindtap="configureCatalog" data-operation="stop" data-index="{{index}}" data-id="{{item.id}}" data-kind="{{catalogKind}}" data-version="{{item.version}}" disabled="{{busy}}">停用企业授权</button>
+    </block>
+  </view>
+</block>

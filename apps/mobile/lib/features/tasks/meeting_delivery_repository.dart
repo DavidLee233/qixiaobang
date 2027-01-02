@@ -58,8 +58,9 @@ class MeetingDeliveryRepository {
               followRedirects: false,
               maxRedirects: 0));
       if (!active) throw ApiFailure('会话已变化，请重新打开会议。');
-      if (response.statusCode !=
-          (method == 'POST' && path.endsWith('/shares') ? 201 : 200)) {
+      if (response.isRedirect ||
+          response.statusCode !=
+              (method == 'POST' && path.endsWith('/shares') ? 201 : 200)) {
         throw const FormatException('Invalid delivery status');
       }
       return response;

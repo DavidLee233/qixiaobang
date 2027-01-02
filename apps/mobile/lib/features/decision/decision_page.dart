@@ -1,12 +1,14 @@
 // SDK 3.50 的迁移提示不影响标准 Material 兼容入口；保持官方 Flutter API。
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 import '../../core/resource.dart';
 import '../../core/desktop.dart';
 import '../../core/app_theme.dart';
 import 'phone_decision.dart';
 import 'decision_desk.dart';
+import '../desktop/desktop_workspace.dart';
 import '../../core/widgets.dart';
 import 'share_page.dart';
 import 'chat_run_model.dart';
@@ -124,8 +126,11 @@ class _DecisionState extends State<DecisionPage> {
         create: () => openConversation(context, widget.repository),
       );
     }
-    return nativeDesktop && MediaQuery.sizeOf(context).width >= 840
+    final browser = DesktopScope.of(context)?.browser == true;
+    return (nativeDesktop || browser) &&
+            MediaQuery.sizeOf(context).width >= workspaceSidebarWidth
         ? DecisionDesk(
+            voice: browser ? appendVoice : null,
             dashboard: dashboard,
             metrics: metrics,
             repository: widget.repository,
@@ -695,7 +700,15 @@ class _ConversationState extends State<ConversationPage> {
                       (run.evidence.isNotEmpty || runs.streamingAvailable)) ...[
                     if (run.status == 'running')
                       const Text('临时回答 · 尚未完成，不支持分享'),
-                    SelectableText(run.answer!),
+                    // Web 的只读编辑框在未聚焦时不向辅助技术提供正文。
+                    // 直接发布当前累积文本作为独立节点，同时保留选取和复制。
+                    if (kIsWeb)
+                      Semantics(
+                        container: true,
+                        child: SelectionArea(child: Text(run.answer!)),
+                      )
+                    else
+                      SelectableText(run.answer!),
                     if (run.evidence.isNotEmpty) const Text('本次参考资料'),
                     for (final source in run.evidence)
                       Text(chatEvidenceLabel(source)),

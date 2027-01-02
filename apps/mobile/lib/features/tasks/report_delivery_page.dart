@@ -2,9 +2,11 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:share_plus/share_plus.dart';
 
 import '../../core/widgets.dart';
+import '../../core/web_download.dart';
 import '../../core/desktop.dart';
 import '../../core/desktop_save.dart';
 import 'report_delivery_model.dart';
@@ -95,13 +97,19 @@ class _ReportDeliveryPageState extends State<ReportDeliveryPage>
         }
         final name =
             'report-v${shown!.document['report_version']}.${format.name}';
+        bool active() =>
+            mounted &&
+            model.active &&
+            identical(shown, model.preview) &&
+            ModalRoute.of(context)?.isCurrent == true;
+        if (kIsWeb) {
+          final result = await const WebDownload().deliver(name, bytes,
+              active: active, mimeType: format.mimeType, shareTitle: '报告副本');
+          if (mounted && active()) await inform(context, result.message);
+          return;
+        }
         if (nativeDesktop) {
-          await saveDesktopCopy(name, bytes,
-              active: () =>
-                  mounted &&
-                  model.active &&
-                  identical(shown, model.preview) &&
-                  ModalRoute.of(context)?.isCurrent == true);
+          await saveDesktopCopy(name, bytes, active: active);
           return;
         }
         await SharePlus.instance.share(ShareParams(files: [
@@ -226,7 +234,9 @@ class _ReportDeliveryPageState extends State<ReportDeliveryPage>
                                 ? Icons.picture_as_pdf_outlined
                                 : Icons.description_outlined),
                             label: Text('保存或分享 ${format.name.toUpperCase()}'))),
-                  const Text('导出只打开系统保存或分享菜单，不代表对方已经收到。链接撤销或到期后，导出的副本仍可能保留。'),
+                  const Text(kIsWeb
+                      ? '浏览器无法分享文件时将尝试下载。链接撤销或到期后，导出的副本仍可能保留。'
+                      : '导出只打开系统保存或分享菜单，不代表对方已经收到。链接撤销或到期后，导出的副本仍可能保留。'),
                 ])));
       });
 }

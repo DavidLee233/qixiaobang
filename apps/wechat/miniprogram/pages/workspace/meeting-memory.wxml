@@ -1,0 +1,12 @@
+<view class="line">
+  <view class="label">会议记忆候选</view>
+  <view class="small">从逐字稿提取，纪要结论不会自动写入个人记忆。</view>
+  <button class="link" data-id="{{itemId}}" data-version="{{view.item.version}}" bindtap="checkMeetingMemory" disabled="{{busy || loading}}">查询会议候选</button>
+  <button wx:if="{{view.meetingMemory.canCreate}}" class="primary wide" data-id="{{itemId}}" data-version="{{view.item.version}}" bindtap="authorizeMeetingMemory" disabled="{{busy || loading}}">授权建立候选</button>
+  <view wx:elif="{{view.meetingMemory.uncertain}}" class="info alert">版本 {{view.meetingMemory.version}} 的提交结果未知，请稍后再查询。</view>
+  <block wx:elif="{{view.meetingMemory.id}}">
+    <view class="small">会议版本 {{view.meetingMemory.sourceVersion}} · {{view.meetingMemory.state}}</view>
+    <text selectable="{{true}}" class="small">候选编号 {{view.meetingMemory.id}}</text>
+    <button class="link" data-id="{{itemId}}" data-version="{{view.item.version}}" bindtap="openMeetingCandidates" disabled="{{busy || loading}}">到个人候选页核对</button>
+  </block>
+</view>

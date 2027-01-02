@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
@@ -258,8 +259,7 @@ class _DesktopReaderState extends State<DesktopReader>
             style:
                 const TextStyle(color: deskGold, fontWeight: FontWeight.w600)),
         const SizedBox(height: 8),
-        SelectableText(title,
-            style: Theme.of(context).textTheme.headlineMedium),
+        _readable(title, style: Theme.of(context).textTheme.headlineMedium),
         if (meta.isNotEmpty) ...[
           const SizedBox(height: 10),
           Text(meta.join('    ·    '),
@@ -280,7 +280,7 @@ class _DesktopReaderState extends State<DesktopReader>
             child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (text.isNotEmpty) SelectableText(text, style: style),
+                  if (text.isNotEmpty) _readable(text, style: style),
                   if (parts.isEmpty && text.isEmpty)
                     Text(reportProgressLabel(data) ?? '暂无可查看的正文，请核对任务状态或资料权限。'),
                   for (int i = 0; i < parts.length; i++) ...[
@@ -291,7 +291,7 @@ class _DesktopReaderState extends State<DesktopReader>
                         style: const TextStyle(
                             fontSize: 19, fontWeight: FontWeight.w600)),
                     const SizedBox(height: 12),
-                    SelectableText(deskText(parts[i]['body']), style: style),
+                    _readable(deskText(parts[i]['body']), style: style),
                     if (parts[i]['source_ids'] case final List ids)
                       for (final id in ids.whereType<String>())
                         if (segments[id] case final segment?)
@@ -335,6 +335,11 @@ class _DesktopReaderState extends State<DesktopReader>
     );
   }
 
+  // Web 的只读 SelectableText 在 Chrome 无障碍树中可能是空的禁用输入框。
+  // 显式提供当前可见文本，仍允许鼠标选择，清空页面时一起卸载。
+  SelectableText _readable(String text, {TextStyle? style}) =>
+      SelectableText(text, style: style, semanticsLabel: kIsWeb ? text : null);
+
   // 引用仅按当前成果内的编号解析。定位文字不可作为 URL、接口路径
   // 或工具指令；引用转写片段也不触发原音读取。
   Widget _source(Json source) => ExpansionTile(
@@ -345,7 +350,7 @@ class _DesktopReaderState extends State<DesktopReader>
               maxLines: 2, overflow: TextOverflow.ellipsis),
           expandedAlignment: Alignment.centerLeft,
           children: [
-            SelectableText([
+            _readable([
               deskText(source['location']),
               if (source['version'] is int) '版本 ${source['version']}',
             ].where((s) => s.isNotEmpty).join(' · '))
@@ -364,7 +369,7 @@ class _DesktopReaderState extends State<DesktopReader>
         if (deskText(segment['speaker_label']).isNotEmpty)
           deskText(segment['speaker_label']),
       ].join('  ·  ')),
-      children: [SelectableText(deskText(segment['content']), style: style)],
+      children: [_readable(deskText(segment['content']), style: style)],
     );
   }
 }

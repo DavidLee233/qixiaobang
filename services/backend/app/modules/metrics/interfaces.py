@@ -55,6 +55,12 @@ def update_metric(metric_id: dto.Identifier, body: dto.Update, s: Service) -> di
     return {"data": s.save(metric_id, body)}
 
 
+@router.post("/{metric_id}/observations", response_model=dto.DetailResponse)
+def record_observation(metric_id: dto.Identifier, body: dto.Observation, s: Service) -> dict[str, Any]:
+    """沿用企业管理员认证，不另开匿名回调；同版、同口径才允许自动回填。"""
+    return {"data": s.observe(metric_id, body)}
+
+
 @router.post("/{metric_id}/analysis", response_model=dto.AnalysisResponse)
 def analyze_metric(metric_id: dto.Identifier, body: dto.Analysis, s: Service) -> dict[str, Any]:
     return {"data": s.preview(metric_id, body)}

@@ -11,6 +11,7 @@ FILES = {
         "tests/commercial/test_cost.py": 17,
         "tests/evidence_admin/test_budget_runtime.py": 9,
         "tests/task_usage/test_accounting.py": 23,
+        "tests/semantic_memory/test_late_completion.py": 6,
         "tests/chat/test_usage_review.py": 9,
         "tests/commerce/test_partial_refunds_independent.py": 51,
     },

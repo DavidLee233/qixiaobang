@@ -130,7 +130,12 @@ def _parse(data: bytes, requested: int | None = None, *, render_only: bool = Fal
     """
     # 原生库首次处理不可信字节前核对版本；不在解析之后才发现组件不符。
     for name, expected in PACKAGES.items():
-        if importlib.metadata.version(name) != expected:
+        # 旧离线镜像保留原版本；新镜像仅将同一个 wheel 的 OpenCV 依赖改为 headless。
+        # 不接受任意本地版本，模型与配置仍须逐一通过下方的完整性检查。
+        installed = importlib.metadata.version(name)
+        if name == "rapidocr-onnxruntime" and installed == "1.4.4+qxb.1":
+            continue
+        if installed != expected:
             raise Rejected("ocr_runtime_unavailable")
     import pypdf
     import pypdfium2 as pdfium

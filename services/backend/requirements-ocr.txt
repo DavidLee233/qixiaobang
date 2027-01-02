@@ -1,5 +1,2 @@
-# Core requirements pins every OCR dependency, including headless OpenCV.
-# RapidOCR metadata requests GUI OpenCV; install this file with --no-deps to
-# avoid installing competing cv2 wheels or GUI libraries in the API container.
-# The CPU models are bundled in this pinned wheel; never download at runtime.
-rapidocr-onnxruntime==1.4.4
+# Source wheel only. Use requirements_ocr.py before normal dependency resolution.
+rapidocr-onnxruntime==1.4.4 --hash=sha256:971d7d5f223a7a808662229df1ef69893809d8457d834e6373d3854bc1782cbf

@@ -180,19 +180,23 @@ class _ReleaseNotesState extends State<ReleaseNotesView> {
 
   @override
   Widget build(BuildContext context) {
-    if (loading) return const Center(child: CircularProgressIndicator());
-    if (failed) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('更新日志暂不可用'),
+    // 日志与渠道检查是两条独立请求。即使旧服务没有日志接口，也保留版本和检查按钮。
+    if (loading || failed || versions.isEmpty) {
+      return ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          if (widget.updateHeader != null) widget.updateHeader!,
+          const SizedBox(height: 20),
+          if (loading)
+            const Center(child: CircularProgressIndicator())
+          else if (failed) ...[
+            const Center(child: Text('更新日志暂不可用')),
             TextButton(onPressed: load, child: const Text('重试')),
-          ],
-        ),
+          ] else
+            const Center(child: Text('暂无更新记录')),
+        ],
       );
     }
-    if (versions.isEmpty) return const Center(child: Text('暂无更新记录'));
     final current = versions[selected];
     final hits = query.trim().isEmpty
         ? <(int, NoteItem)>[]

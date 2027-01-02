@@ -43,8 +43,8 @@ services:
       REDIS_URL: redis://redis:6379/0
       QXB_FILE_ROOT: /data/files
       QXB_ENV: development
-      QXB_VERSION: "0.2.0"
-      QXB_BUILD: "phase2-local"
+      QXB_VERSION: "0.3.0"
+      QXB_BUILD: "7"
       APP_ENV: dev
       COMMERCE_SANDBOX: "1"
       QXB_RELEASE_MANIFEST: /app/config/releases.json

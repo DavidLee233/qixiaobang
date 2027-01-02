@@ -1,0 +1,66 @@
+<block wx:if="{{view}}">
+  <view class="card">
+    <view>{{importSource.name}}</view>
+    <view class="small">仅导入解析出的文字，最多 2048 段、200 KiB。文本请用 UTF-8；表格需有表头，最多 64 列、2048 条记录，不支持公式。</view>
+  </view>
+  <view wx:if="{{view.ocr}}" class="card">
+    <view class="title">{{view.ocr.host ? '外部识别' : view.ocr.id ? '本地识别' : '后台识别'}} · {{view.ocr.label}}</view>
+    <view wx:if="{{view.ocr.host}}">本次外部接收方：{{view.ocr.host}}</view>
+    <view wx:if="{{view.ocr.changed}}" class="info alert">原接收方已不可用，不能续作。可取消旧草稿后重新选择。</view>
+    <view wx:if="{{view.ocr.id}}" class="small">已完成 {{view.ocr.done}} / {{view.ocr.total || '待确认'}} 页 · 第 {{view.ocr.attempt}} 次尝试 · 草稿到期 {{view.ocr.expiry}}</view>
+    <view class="small">最多 32 页，草稿保留 24 小时，同时最多 3 份。可离开后从同一文件查看进度。最多尝试 3 次。</view>
+    <view wx:if="{{view.ocr.status === 'failed'}}" class="info alert">{{view.ocr.resume ? '识别中断，已完成的页面可继续使用。' : '无法继续，请核对原件后重新开始。'}}</view>
+    <button wx:if="{{view.ocr.start}}" class="primary wide" bindtap="changeOcr" data-action="start" data-id="{{view.ocr.id || ''}}" data-attempt="{{view.ocr.attempt || 0}}" disabled="{{busy}}">{{view.ocr.id ? '重新开始' : '开始本地识别'}}</button>
+    <block wx:if="{{view.ocr.offerHost}}">
+      <view class="small">可选外部服务：{{view.ocr.offerHost}}。仅在单独授权后发送页面图像。</view>
+      <button class="link wide" bindtap="changeOcr" data-action="start" data-route="external" data-id="{{view.ocr.id || ''}}" data-attempt="{{view.ocr.attempt || 0}}" disabled="{{busy}}">授权外部识别</button>
+    </block>
+    <button wx:if="{{view.ocr.resume}}" class="primary wide" bindtap="changeOcr" data-action="resume" data-id="{{view.ocr.id}}" data-attempt="{{view.ocr.attempt}}" disabled="{{busy}}">{{view.ocr.host ? '授权外部续作' : '继续识别'}}</button>
+    <view class="between">
+      <button class="link" bindtap="reload" disabled="{{busy || loading}}">刷新进度</button>
+      <button wx:if="{{view.ocr.cancel}}" class="link danger" bindtap="changeOcr" data-action="cancel" data-id="{{view.ocr.id}}" data-attempt="{{view.ocr.attempt}}" disabled="{{busy}}">取消并清除</button>
+    </view>
+  </view>
+  <block wx:if="{{view.stage === 'source'}}">
+    <button class="primary wide" bindtap="previewKnowledge" disabled="{{busy}}">{{busy ? '解析中…' : '预览文档'}}</button>
+    <view wx:if="{{importSource.format === 'pdf'}}" class="card">
+      <view>扫描 PDF · 默认本地识别</view>
+      <view class="small">短件直接识别仅用本地服务。后台任务可另行授权外部识别。请逐页核对结果。</view>
+      <button class="link wide" bindtap="previewKnowledge" data-mode="ocr" disabled="{{busy}}">直接识别（最多 4 页）</button>
+      <button class="link wide" bindtap="showOcr" disabled="{{busy}}">后台识别 / 查看进度（最多 32 页）</button>
+    </view>
+  </block>
+  <block wx:elif="{{view.stage === 'preview'}}">
+    <view class="info">预览 · 共 {{view.count}} 段，尚未入库。请核对全部内容和可见范围。</view>
+    <view class="card">
+      <view class="line" wx:for="{{view.blocks}}" wx:key="locator">
+        <view class="small">{{item.locator}}</view>
+        <text selectable="true">{{item.content}}</text>
+      </view>
+    </view>
+    <view class="between" wx:if="{{view.last > 1}}">
+      <button class="link" bindtap="turnKnowledge" data-step="-1" disabled="{{busy || view.page === 1}}">上一页</button>
+      <text>{{view.page}} / {{view.last}}</text>
+      <button class="link" bindtap="turnKnowledge" data-step="1" disabled="{{busy || view.page === view.last}}">下一页</button>
+    </view>
+    <form bindsubmit="importKnowledge">
+      <view class="card">
+        <view class="label">知识标题</view>
+        <input class="field" name="title" maxlength="120" value="{{importSource.title}}" disabled="{{busy}}" placeholder="请填写标题"/>
+        <view class="label">可见范围</view>
+        <radio-group name="scope">
+          <label><radio value="private" checked="{{true}}" disabled="{{busy}}"/>仅本人</label>
+          <label wx:if="{{lessonAdmin}}"><radio value="company" disabled="{{busy}}"/>企业成员</label>
+        </radio-group>
+      </view>
+      <button class="primary wide" form-type="submit" disabled="{{busy}}">确认入库</button>
+    </form>
+  </block>
+  <view wx:elif="{{view.stage === 'saved'}}" class="card">
+    <view>{{importReceipt.title}}</view>
+    <view class="small">{{importReceipt.scope === 'company' ? '企业成员可见' : '仅本人可见'}} · 第 1 版</view>
+    <text selectable="true">{{importReceipt.content}}</text>
+  </view>
+</block>
+<button wx:if="{{ocrMode && !importReceipt}}" class="link wide" bindtap="showOcr" disabled="{{busy || loading}}">返回解析方式</button>
+<button class="link wide" bindtap="back" disabled="{{busy}}">返回文件列表</button>
